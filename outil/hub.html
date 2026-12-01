@@ -1,0 +1,1600 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Centre de commandement</title>
+<script src="/js/i18n.js"></script>
+<script src="/js/icones.js"></script>
+<script>
+  // Thème appliqué avant le premier affichage (pas d'éclair blanc).
+  (() => { let c = "sombre"; try { c = localStorage.getItem("mes-outils-theme") || "sombre"; } catch {}
+    const f = new URLSearchParams(location.search).get("theme");
+    const sombre = f ? f === "sombre" : c === "sombre" || (c === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.dataset.theme = sombre ? "sombre" : "clair"; })();
+</script>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%235b5bd6'/><g fill='none' stroke='white' stroke-width='2'><rect x='6' y='6' width='5' height='5' rx='1'/><rect x='13' y='6' width='5' height='5' rx='1'/><rect x='6' y='13' width='5' height='5' rx='1'/><rect x='13' y='13' width='5' height='5' rx='1'/></g></svg>">
+<style>
+  /* Couleurs : gris neutres et un seul accent. Thème sombre avec
+     data-theme="sombre" (« auto » suit le système). Les onglets n'utilisent QUE
+     ces variables. */
+  :root {
+    color-scheme: light;
+    --fond: #f3f7fb; --carte: #ffffff; --surface: #edf3f8; --champ: #ffffff; --champ-focus: #ffffff;
+    --encre: #102033; --doux: #526b84; --gris: #8096aa; --ligne: #d9e4ed; --ligne-forte: #bfd0df;
+    --violet: #176fce; --violet-2: #0c9fce; --violet-clair: #e5f4fc; --sur-violet: #ffffff;
+    --accent-electric: #1687ff; --accent-cyan: #08b9de; --halo: rgba(8, 185, 222, .18);
+    --corail: #e5603e; --menthe: #12a37a; --ambre: #d99a0b; --rouge: #d93636;
+    --vert-clair: #e7f6ef; --vert-texte: #157a52; --rouge-clair: #fdeeee; --rouge-texte: #b42323;
+    --ambre-clair: #fdf4e3; --ambre-texte: #8a5b00; --bleu-clair: #e9f0fd; --bleu-texte: #1d4fc4;
+    --code: #f4f4f6; --code-texte: #27272a; --verre: #ffffff; --voile: rgba(9, 9, 11, .4);
+    --ombre: 0 1px 2px rgba(16, 16, 24, .05);
+    --ombre-forte: 0 12px 32px -12px rgba(16, 16, 24, .22), 0 1px 3px rgba(16, 16, 24, .06);
+    --bord: var(--ligne);
+    --rayon: 10px; --mono: "Cascadia Code", "Cascadia Mono", Consolas, monospace;
+    --ressort: cubic-bezier(.2, .8, .2, 1);
+  }
+  :root[data-theme="sombre"] {
+    color-scheme: dark;
+    --fond: #080d14; --carte: #0f1722; --surface: #151f2c; --champ: #0b121c; --champ-focus: #111d2a;
+    --encre: #e8f3ff; --doux: #9bb0c6; --gris: #688098; --ligne: #243648; --ligne-forte: #34516a;
+    --violet: #35a0ff; --violet-2: #23d0f0; --violet-clair: #102b43; --sur-violet: #04111d;
+    --accent-electric: #35a0ff; --accent-cyan: #23d0f0; --halo: rgba(35, 208, 240, .16);
+    --corail: #f08060; --menthe: #3ccf98; --ambre: #f0b43a; --rouge: #f06464;
+    --vert-clair: #102a20; --vert-texte: #62d6a2; --rouge-clair: #301619; --rouge-texte: #ff8b8b;
+    --ambre-clair: #2c2210; --ambre-texte: #f3c25e; --bleu-clair: #13213a; --bleu-texte: #8fb6ff;
+    --code: #121215; --code-texte: #e4e4e8; --verre: #17171a; --voile: rgba(0, 0, 0, .62);
+    --ombre: 0 1px 2px rgba(0, 0, 0, .5);
+    --ombre-forte: 0 16px 40px -12px rgba(0, 0, 0, .8), 0 0 0 1px rgba(255, 255, 255, .04);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--encre); background: var(--fond);
+    overflow-x: hidden; -webkit-font-smoothing: antialiased;
+  }
+  body { background-image: radial-gradient(ellipse at 70% -30%, var(--halo), transparent 54%); }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  ::selection { background: color-mix(in srgb, var(--violet) 28%, transparent); }
+  :focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; border-radius: 6px; }
+  * { scrollbar-width: thin; scrollbar-color: var(--ligne-forte) transparent; }
+  code, kbd, pre, .mono { font-family: var(--mono); }
+  kbd { background: var(--surface); border: 1px solid var(--ligne); border-radius: 4px; padding: 0 5px; font-size: 11px; color: var(--doux); }
+  a { color: var(--violet); }
+  /* Icônes au trait (web/icones.js) */
+  svg.ico { width: 1.1em; height: 1.1em; flex: none; vertical-align: -.18em; stroke-width: 1.9; }
+  svg.ico.av { margin-right: .42em; }
+
+  /* Mise en page : en-tête sur toute la largeur, menu en « dock » collé au
+     bord gauche sur toute la hauteur, contenu à droite. */
+  :root { --entete: 56px; }
+  .page { padding: 0 24px 0 0; }
+  .corps { display: flex; gap: 28px; align-items: flex-start; min-height: calc(100vh - var(--entete)); }
+  main { flex: 1; min-width: 0; padding: 20px 0 24px; max-width: 1440px; }
+
+  /* Menu (dock) ----------------------------------------------------------- */
+  .menu { position: sticky; top: var(--entete); height: calc(100vh - var(--entete)); width: 216px; flex: none;
+    display: flex; flex-direction: column; gap: 1px; overflow: hidden;
+    background: var(--carte); border-right: 1px solid var(--ligne); padding: 12px 10px; }
+  .menu .groupe.bas { margin-top: auto; }
+  .icone-btn.menu-bascule { display: none; }
+  .menu .groupe { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--gris); font-weight: 600; margin: 14px 10px 4px; }
+  .menu .groupe:first-child { margin-top: 2px; }
+  .menu button { border: 0; background: transparent; height: 32px; padding: 0 10px; border-radius: 6px; font-size: 13.5px; cursor: pointer; font-weight: 500; color: var(--doux);
+    display: flex; align-items: center; gap: 10px; text-align: left; white-space: nowrap; position: relative; flex: none; transition: background .12s, color .12s; }
+  .menu button .ic { width: 18px; display: grid; place-items: center; flex: none; font-size: 16px; }
+  .menu button .ic svg.ico { width: 17px; height: 17px; margin: 0; }
+  .menu button .lib { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .menu button:not(.actif):hover { background: var(--surface); color: var(--encre); }
+  .menu button.actif { background: var(--violet-clair); color: var(--violet); font-weight: 600; }
+  @media (max-width: 1100px) {
+    .menu { width: 56px; padding: 10px 7px; }
+    .menu .groupe { display: none; }
+    .menu .groupe + button { margin-top: 8px; }
+    .menu button { justify-content: center; padding: 0; }
+    .menu button .lib { display: none; }
+  }
+  /* Le menu reste toujours fixe et entier, jamais de barre de défilement :
+     ajusterMenu() le resserre par étapes selon la hauteur de la fenêtre. */
+  .menu.serre { padding: 8px 8px; }
+  .menu.serre .groupe { margin: 8px 10px 2px; font-size: 10.5px; }
+  .menu.serre .groupe:first-child { margin-top: 2px; }
+  .menu.serre button { height: 28px; font-size: 13px; }
+  .menu.tres-serre .groupe { display: none; }
+  .menu.tres-serre .groupe + button { margin-top: 6px; }
+  .menu.tres-serre button { height: 26px; }
+  .menu.icones { width: 56px; }
+  .menu.icones button { justify-content: center; padding: 0; }
+  .menu.icones button .lib { display: none; }
+  /* Icônes seules : le compteur devient un point dans le coin de l'icône
+     (le nombre reste dans l'info-bulle et au survol du menu). */
+  .menu.icones:not(:hover) .compteur { position: absolute; top: 5px; right: 13px; margin: 0; padding: 0;
+    width: 7px; height: 7px; font-size: 0; background: var(--violet); border: 1.5px solid var(--carte); box-sizing: content-box; }
+  /* Au survol, le menu en icônes s'élargit par-dessus la page et montre les
+     noms ; la page ne bouge pas (marge négative), il se replie en sortant. */
+  .menu.icones:hover { width: 216px; margin-right: -160px; z-index: 25; box-shadow: 6px 0 18px rgba(0, 0, 0, .10); }
+  .menu.icones:hover button { justify-content: flex-start; padding: 0 10px; }
+  .menu.icones:hover button .lib { display: block; }
+  .menu.serre .groupe.bas { margin-top: auto; }
+  /* Titres masqués : celui du bas reste comme ressort, Réglages reste en bas. */
+  .menu.tres-serre .groupe.bas { display: block; visibility: hidden; height: 0; margin: auto 0 0; }
+  @media (max-width: 1100px) {
+    .menu .groupe.bas { display: block; visibility: hidden; height: 0; margin: auto 0 0; }
+    .menu:not(:hover) .compteur { position: absolute; top: 5px; right: 13px; margin: 0; padding: 0;
+      width: 7px; height: 7px; font-size: 0; background: var(--violet); border: 1.5px solid var(--carte); box-sizing: content-box; }
+    .menu:hover { width: 216px; margin-right: -160px; z-index: 25; box-shadow: 6px 0 18px rgba(0, 0, 0, .10); }
+    .menu:hover button { justify-content: flex-start; padding: 0 10px; }
+    .menu:hover button .lib { display: block; }
+  }
+
+  /* En-tête ---------------------------------------------------------- */
+  header { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px; margin: 0 -24px 0 0; padding: 0 16px;
+    height: var(--entete); background: var(--carte); border-bottom: 1px solid var(--ligne); }
+  header .espace { flex: 1; }
+  .marque { display: flex; align-items: center; gap: 10px; width: 190px; font-weight: 600; font-size: 14.5px; letter-spacing: -.01em; }
+  .marque .logo { width: 28px; height: 28px; border-radius: 7px; background: var(--violet); color: var(--sur-violet); display: grid; place-items: center; }
+  .marque .logo.reagit { animation: signal-centre .48s ease-out both; }
+  @keyframes signal-centre { 50% { transform: scale(1.08); opacity: .76; } }
+  .marque .logo svg.ico, .marque .logo svg { width: 16px; height: 16px; margin: 0; }
+  .recherche-globale { display: flex; align-items: center; gap: 8px; width: min(420px, 40vw); height: 34px; border: 1px solid var(--ligne); background: var(--surface); color: var(--gris);
+    border-radius: 8px; padding: 0 10px; cursor: pointer; font-size: 13.5px; transition: border-color .12s; }
+  .recherche-globale:hover { border-color: var(--ligne-forte); color: var(--doux); }
+  .recherche-globale .t { flex: 1; text-align: left; }
+  .horloge { color: var(--doux); font-variant-numeric: tabular-nums; font-size: 13.5px; margin: 0 6px; }
+  @media (max-width: 1100px) { .marque { width: auto; } .marque b { display: none; } .recherche-globale .t, .recherche-globale kbd { display: none; } .recherche-globale { width: auto; } }
+
+  /* Titre de l'accueil */
+  .titre-accueil { margin: 4px 0 20px; }
+  .titre-accueil h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+  .titre-accueil p { margin: 2px 0 0; color: var(--doux); }
+
+  /* Boutons ---------------------------------------------------------- */
+  .btn {
+    border: 1px solid var(--ligne); border-radius: 7px; height: 32px; padding: 0 12px; cursor: pointer; font-weight: 500; font-size: 13.5px; background: var(--carte);
+    box-shadow: var(--ombre); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--encre);
+    transition: background .12s, border-color .12s, color .12s;
+  }
+  .btn svg.ico.av { margin-right: 0; }
+  .btn:hover { background: var(--surface); border-color: var(--ligne-forte); }
+  .btn:active { background: var(--ligne); }
+  .btn.principal { background: var(--violet); color: var(--sur-violet); border-color: var(--violet); }
+  .btn.principal:hover { background: var(--violet-2); border-color: var(--violet-2); }
+  .btn.danger { background: var(--rouge); color: #fff; border-color: var(--rouge); }
+  .btn.actif { background: var(--violet-clair); color: var(--violet); border-color: color-mix(in srgb, var(--violet) 40%, transparent); }
+  .btn.discret { background: transparent; box-shadow: none; border-color: transparent; color: var(--doux); }
+  .btn.discret:hover { background: var(--surface); color: var(--encre); }
+  .btn.petit { height: 28px; padding: 0 9px; font-size: 12.5px; border-radius: 6px; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .icone-btn { width: 30px; height: 30px; border-radius: 7px; border: 1px solid transparent; cursor: pointer; background: transparent; color: var(--doux); font-size: 15px;
+    display: grid; place-items: center; flex: none; transition: background .12s, color .12s; }
+  .icone-btn svg.ico { margin: 0; width: 16px; height: 16px; }
+  .icone-btn:hover { background: var(--surface); color: var(--encre); }
+  .icone-btn.go:hover { background: var(--vert-clair); color: var(--vert-texte); }
+  .icone-btn.stop:hover, .icone-btn.danger:hover { background: var(--rouge-clair); color: var(--rouge-texte); }
+  .icone-btn:disabled { opacity: .35; cursor: default; background: transparent; }
+
+  /* Champs de saisie : même apparence dans tous les onglets ------------- */
+  main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),
+  main select, main textarea, .fenetre input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),
+  .fenetre select, .fenetre textarea {
+    border: 1px solid var(--ligne); border-radius: 7px; padding: 7px 10px; background: var(--champ); outline: none; color: var(--encre);
+    transition: border-color .12s, box-shadow .12s;
+  }
+  main input:focus, main select:focus, main textarea:focus, .fenetre input:focus, .fenetre select:focus, .fenetre textarea:focus {
+    border-color: var(--violet); background: var(--champ-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 18%, transparent);
+  }
+  input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(--violet); }
+  ::placeholder { color: var(--gris); }
+
+  h2 { font-size: 15px; font-weight: 600; color: var(--encre); margin: 28px 0 12px; display: flex; align-items: center; gap: 8px; letter-spacing: -.01em; }
+  h2 .compte { background: var(--surface); color: var(--doux); border-radius: 99px; padding: 0 8px; font-size: 12px; font-weight: 500; }
+  h2 .espace { flex: 1; }
+
+  /* Tuiles des outils ------------------------------------------------ */
+  .tuiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+  .tuile {
+    position: relative; border: 1px solid var(--ligne); text-align: left; cursor: pointer; padding: 12px 14px; border-radius: var(--rayon); min-height: 64px; color: var(--encre);
+    background: var(--carte); display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 12px; align-content: center; transition: border-color .12s, background .12s;
+  }
+  .tuile:hover { border-color: var(--ligne-forte); background: var(--surface); }
+  .tuile .emoji {
+    grid-row: span 3; align-self: center; width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center;
+    background: color-mix(in srgb, var(--c) 13%, var(--carte)); color: var(--c);
+  }
+  .tuile .emoji svg.ico { width: 17px; height: 17px; margin: 0; }
+  .tuile .nom, .tuile .desc, .tuile .etat { grid-column: 2; min-width: 0; }
+  .tuile .nom { font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tuile .desc { color: var(--doux); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tuile .desc:empty { display: none; }
+  .tuile .etat { font-size: 12px; display: flex; align-items: center; gap: 6px; color: var(--gris); margin-top: 2px; }
+  .tuile.ajout { border: 1px dashed var(--ligne-forte); background: transparent; box-shadow: none; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--doux); font-weight: 500; }
+  .tuile.ajout .emoji { background: var(--surface); color: var(--doux); }
+  .tuile .actions-edition { position: absolute; top: 8px; right: 8px; display: none; gap: 4px; z-index: 2; }
+  .edition .tuile:not(.ajout) { outline: 1px dashed var(--violet); outline-offset: 2px; }
+  .edition .tuile .actions-edition { display: flex; }
+  .rond { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--ligne); cursor: pointer; display: grid; place-items: center; background: var(--carte); color: var(--doux); }
+  .rond svg.ico { margin: 0; width: 14px; height: 14px; }
+  .rond.suppr:hover { background: var(--rouge-clair); color: var(--rouge-texte); }
+  @keyframes apparait { from { opacity: 0; } }
+
+  .point { width: 8px; height: 8px; border-radius: 50%; background: var(--gris); flex: none; display: inline-block; }
+  .point.marche { background: var(--menthe); }
+  .point.demarrage { background: var(--ambre); animation: clignote 1s infinite alternate; }
+  .point.occupe, .point.erreur { background: var(--rouge); }
+  @keyframes clignote { to { opacity: .35; } }
+
+  /* Serveurs ------------------------------------------------------------ */
+  .serveurs { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 10px; }
+  .serveur {
+    background: var(--carte); border: 1px solid var(--ligne); border-radius: var(--rayon); box-shadow: var(--ombre); padding: 10px 12px; display: flex; align-items: center; gap: 12px;
+  }
+  .serveur .pastille { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; background: var(--surface); color: var(--doux); flex: none; position: relative; font-size: 17px; }
+  .serveur .pastille svg.ico { margin: 0; width: 17px; height: 17px; }
+  .serveur .pastille .point { position: absolute; right: -2px; bottom: -2px; border: 2px solid var(--carte); width: 12px; height: 12px; }
+  .serveur .infos { flex: 1; min-width: 0; }
+  .serveur .base { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .serveur .ligne2 { font-size: 12.5px; color: var(--doux); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .serveur .boutons { display: flex; gap: 2px; }
+  .etiquette { border-radius: 5px; padding: 0 6px; font-size: 11.5px; font-weight: 500; background: var(--surface); color: var(--doux); white-space: nowrap; }
+  .etiquette.ref, .etiquette.rouge { background: var(--rouge-clair); color: var(--rouge-texte); }
+  .etiquette.conf, .etiquette.bleu { background: var(--bleu-clair); color: var(--bleu-texte); }
+  .etiquette.vert { background: var(--vert-clair); color: var(--vert-texte); }
+  .etiquette.ambre { background: var(--ambre-clair); color: var(--ambre-texte); }
+  .etiquette.violet { background: var(--violet-clair); color: var(--violet); }
+  .vide { background: transparent; border: 1px dashed var(--ligne-forte); border-radius: var(--rayon); padding: 28px; color: var(--doux); text-align: center; }
+  .vide svg.ico { width: 22px; height: 22px; display: block; margin: 0 auto 8px; color: var(--gris); }
+  .carte { background: var(--carte); border: 1px solid var(--ligne); border-radius: var(--rayon); box-shadow: var(--ombre); padding: 16px; }
+  .squelette { border-radius: 8px; min-height: 60px; background: linear-gradient(90deg, var(--surface) 25%, var(--ligne) 50%, var(--surface) 75%); background-size: 200% 100%; animation: miroite 1.2s infinite; }
+  @keyframes miroite { to { background-position: -200% 0; } }
+
+  /* Fenêtres, messages ------------------------------------------------- */
+  .voile { position: fixed; inset: 0; background: var(--voile); display: none; place-items: center; z-index: 40; }
+  .voile.visible { display: grid; animation: fondu .12s both; }
+  @keyframes fondu { from { opacity: 0; } }
+  .fenetre { width: min(540px, 94vw); max-height: 92vh; overflow: auto; background: var(--carte); color: var(--encre); border: 1px solid var(--ligne); border-radius: 12px; padding: 22px; box-shadow: var(--ombre-forte); animation: pop .14s ease-out both; }
+  .fenetre.petite { width: min(420px, 92vw); }
+  .fenetre .gros { width: 38px; height: 38px; border-radius: 9px; background: var(--surface); color: var(--doux); display: grid; place-items: center; font-size: 20px; margin-bottom: 4px; }
+  .fenetre .gros:empty { display: none; }
+  .fenetre .gros svg.ico { margin: 0; width: 20px; height: 20px; }
+  .fenetre h3 { margin: 8px 0 6px; font-size: 16px; font-weight: 600; }
+  .fenetre p { color: var(--doux); margin: 0 0 16px; }
+  .fenetre .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+  @keyframes pop { from { opacity: 0; transform: scale(.985); } }
+  label.champ { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; font-weight: 500; color: var(--doux); margin-bottom: 14px; }
+  .champ input, .champ select, .champ textarea { font-size: 14px; }
+  .champ small { font-weight: 400; color: var(--gris); }
+  .emojis { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+  .emojis button { border: 1px solid transparent; background: var(--surface); color: var(--doux); border-radius: 7px; height: 32px; padding: 0; cursor: pointer; display: grid; place-items: center; }
+  .emojis button svg.ico { margin: 0; width: 17px; height: 17px; }
+  .emojis button:hover { color: var(--encre); border-color: var(--ligne-forte); }
+  .emojis button.choisi { background: var(--violet-clair); color: var(--violet); border-color: var(--violet); }
+  .couleurs { display: flex; gap: 8px; flex-wrap: wrap; }
+  .couleurs button { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--carte); cursor: pointer; box-shadow: 0 0 0 1px var(--ligne); }
+  .couleurs button.choisi { box-shadow: 0 0 0 2px var(--encre); }
+  .types { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .types button { border: 1px solid var(--ligne); background: var(--champ); border-radius: 8px; padding: 10px 6px; cursor: pointer; font-weight: 500; font-size: 12.5px; color: var(--doux); }
+  .types button span { display: block; font-size: 18px; margin-bottom: 2px; }
+  .types button span svg.ico { margin: 0 auto; }
+  .types button.choisi { border-color: var(--violet); background: var(--violet-clair); color: var(--violet); }
+  .apercu-tuile { display: flex; justify-content: center; margin-bottom: 18px; }
+  .apercu-tuile .tuile { width: 280px; cursor: default; }
+
+  #toasts { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 60; align-items: center; pointer-events: none; }
+  .toast { background: var(--encre); color: var(--fond); padding: 9px 14px; border-radius: 8px; box-shadow: var(--ombre-forte); font-weight: 500; font-size: 13.5px;
+    display: flex; align-items: center; gap: 8px; animation: pop .14s ease-out both; max-width: 560px; }
+  .toast svg.ico { margin: 0; }
+  .toast.erreur svg.ico { color: var(--rouge); }
+  .toast.succes svg.ico { color: var(--menthe); }
+  .toast.part { animation: depart .2s forwards; }
+  @keyframes depart { to { opacity: 0; } }
+  footer { margin-top: 36px; text-align: center; color: var(--gris); font-size: 12px; }
+
+  .compteur { background: var(--surface); color: var(--doux); border-radius: 99px; font-size: 11px; padding: 0 6px; margin-left: 3px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .menu button.actif .compteur { background: var(--carte); color: var(--violet); }
+  .vue { display: none; }
+  .vue.actif { display: block; animation: apparait .15s ease-out both; }
+
+  /* Aujourd'hui (accueil) ----------------------------------------------- */
+  .aujourdhui { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 4px; }
+  .carte-jour { background: var(--carte); border: 1px solid var(--ligne); border-radius: var(--rayon); padding: 12px 14px; cursor: pointer; transition: border-color .12s, background .12s; }
+  .carte-jour:hover { border-color: var(--ligne-forte); background: var(--surface); }
+  .carte-jour h4 { margin: 0 0 8px; font-size: 11.5px; font-weight: 600; color: var(--gris); text-transform: uppercase; letter-spacing: .04em; display: flex; gap: 6px; align-items: center; }
+  .carte-jour h4 svg.ico { color: var(--gris); margin: 0; width: 14px; height: 14px; }
+  .carte-jour .ligne-jour { display: flex; gap: 10px; align-items: center; padding: 2px 0; font-size: 13.5px; }
+  .carte-jour .ligne-jour .heure { font-weight: 500; min-width: 44px; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 4px; color: var(--doux); }
+  .carte-jour .ligne-jour .heure svg.ico { width: 13px; height: 13px; }
+  .carte-jour .ligne-jour .pastille-c { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+  .carte-jour .grand { font-size: 22px; font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .carte-jour .rien { color: var(--gris); font-size: 13px; }
+
+  /* Éléments communs aux onglets ---------------------------------------- */
+  .barre-vue { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; flex-wrap: wrap; }
+  .barre-vue h2 { margin: 0; font-size: 18px; color: var(--encre); }
+  .barre-vue h2 svg.ico { color: var(--doux); }
+  .barre-vue .espace { flex: 1; }
+  .champ-recherche { position: relative; }
+  .champ-recherche input { padding-left: 32px !important; width: 260px; }
+  .champ-recherche span { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--gris); pointer-events: none; display: flex; }
+  .champ-recherche span svg.ico { margin: 0; }
+  .puces { display: inline-flex; gap: 2px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--ligne); padding: 2px; border-radius: 8px; }
+  .puce { border: 0; height: 28px; padding: 0 11px; border-radius: 6px; background: transparent; color: var(--doux); cursor: pointer; font-size: 13px; font-weight: 500; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+  .puce:not(.actif):hover { color: var(--encre); }
+  .puce.actif { background: var(--carte); color: var(--encre); box-shadow: var(--ombre); }
+
+  /* Palette de commandes (Ctrl + K) ------------------------------------- */
+  .palette-voile { position: fixed; inset: 0; z-index: 50; background: var(--voile); display: none; justify-content: center; align-items: flex-start; padding-top: 12vh; }
+  .palette-voile.visible { display: flex; animation: fondu .1s both; }
+  .palette { width: min(620px, 92vw); background: var(--carte); border: 1px solid var(--ligne); border-radius: 12px; box-shadow: var(--ombre-forte); overflow: hidden; animation: pop .14s ease-out both; }
+  .palette .saisie { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--ligne); color: var(--gris); }
+  .palette .saisie input { flex: 1; border: 0 !important; background: transparent !important; box-shadow: none !important; font-size: 16px; padding: 4px 0 !important; outline: none; color: var(--encre); }
+  .palette .resultats { max-height: 52vh; overflow-y: auto; padding: 6px; }
+  .palette .section-p { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--gris); font-weight: 600; padding: 10px 10px 4px; }
+  .palette .item { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 7px; cursor: pointer; }
+  .palette .item .ic { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; background: var(--surface); color: var(--doux); flex: none; }
+  .palette .item .ic svg.ico { margin: 0; }
+  .palette .item .tx { flex: 1; min-width: 0; }
+  .palette .item .tx b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .palette .item .tx small { color: var(--doux); }
+  .palette .item.choisi { background: var(--surface); }
+  .palette .item.choisi .ic { background: var(--violet); color: var(--sur-violet); }
+  .palette .pied { display: flex; gap: 14px; padding: 8px 14px; border-top: 1px solid var(--ligne); color: var(--gris); font-size: 12px; }
+
+  /* Listes en lignes compactes (projets, dépôts, serveurs…) ------------
+     <div class="lignes">
+       <div class="ligne">
+         <span class="ligne-ic">…</span>
+         <div class="ligne-corps"><div class="ligne-titre">nom <span class="tag">info</span></div>
+           <div class="ligne-meta">détail discret</div></div>
+         <div class="ligne-cote">état, date</div>
+         <div class="ligne-actions">boutons (visibles au survol)</div>
+       </div>
+       <div class="ligne-detail">contenu déplié (facultatif)</div>
+     </div> */
+  .lignes { background: var(--carte); border: 1px solid var(--ligne); border-radius: var(--rayon); overflow: hidden; }
+  .lignes + .lignes { margin-top: 12px; }
+  .ligne { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 7px 12px 7px 14px; border-top: 1px solid var(--ligne); cursor: default; }
+  .lignes > .ligne:first-child, .lignes > .titre-lignes + .ligne { border-top: 0; }
+  .ligne.cliquable { cursor: pointer; }
+  .ligne:hover, .ligne.ouverte { background: var(--surface); }
+  .ligne-ic { width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; color: var(--doux); flex: none; position: relative; }
+  .ligne-ic svg.ico { margin: 0; width: 16px; height: 16px; }
+  .ligne-ic .point { position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border: 2px solid var(--carte); }
+  .ligne:hover .ligne-ic .point, .ligne.ouverte .ligne-ic .point { border-color: var(--surface); }
+  .ligne-corps { flex: 1; min-width: 0; }
+  .ligne-titre { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 8px; }
+  .ligne-titre > span:first-child, .ligne-titre > b { overflow: hidden; text-overflow: ellipsis; }
+  .ligne-meta { color: var(--doux); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .ligne-cote { color: var(--gris); font-size: 12.5px; white-space: nowrap; display: flex; align-items: center; gap: 10px; flex: none; }
+  .ligne-actions { display: flex; gap: 2px; flex: none; opacity: 0; transition: opacity .1s; }
+  .ligne:hover .ligne-actions, .ligne:focus-within .ligne-actions, .ligne.ouverte .ligne-actions { opacity: 1; }
+  .ligne-detail { padding: 10px 14px 14px 52px; background: var(--surface); border-top: 1px solid var(--ligne); }
+  .titre-lignes { padding: 8px 14px; font-size: 12px; font-weight: 600; color: var(--gris); text-transform: uppercase; letter-spacing: .04em; background: var(--surface); border-bottom: 1px solid var(--ligne); }
+  /* Étiquette neutre (une seule couleur ; la couleur est réservée aux états) */
+  .tag { font-size: 11.5px; font-weight: 500; color: var(--doux); border: 1px solid var(--ligne); border-radius: 4px; padding: 0 5px; line-height: 17px; white-space: nowrap; flex: none; }
+  /* État en texte coloré, sans fond */
+  .etat-txt { font-size: 12.5px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .etat-txt.vert { color: var(--vert-texte); } .etat-txt.rouge { color: var(--rouge-texte); }
+  .etat-txt.ambre { color: var(--ambre-texte); } .etat-txt.gris { color: var(--gris); }
+
+  #ecran-demarrage { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--fond); opacity: 1; transition: opacity .32s ease, transform .32s ease; }
+  #ecran-demarrage.sortie { opacity: 0; transform: translateY(-8px); pointer-events: none; }
+  .demarrage-coeur { width: min(460px, calc(100vw - 40px)); display: grid; justify-items: center; gap: 20px; text-align: center; }
+  .demarrage-symbole { width: 74px; height: 74px; display: grid; place-items: center; border: 1px solid var(--ligne-forte); border-radius: 20px; color: var(--accent-cyan); background: var(--surface); box-shadow: 0 0 34px var(--halo); }
+  .demarrage-symbole svg { width: 38px; height: 38px; }
+  .demarrage-titre { margin: 0; font-size: 21px; letter-spacing: .04em; }
+  .demarrage-etapes { width: 100%; display: grid; gap: 7px; text-align: left; }
+  .demarrage-etape { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 6px 10px; border: 1px solid var(--ligne); border-radius: 8px; color: var(--doux); background: var(--carte); }
+  .demarrage-etape svg { width: 16px; height: 16px; color: var(--gris); }
+  .demarrage-etape[data-etat="confirmé"] svg { color: var(--vert-texte); }
+  .demarrage-etape[data-etat="échoué"] svg { color: var(--rouge-texte); }
+  .demarrage-etape[data-etat="en cours"] svg { color: var(--accent-cyan); }
+  .demarrage-etape[data-etat="non configuré"] svg { color: var(--ambre-texte); }
+  .demarrage-pied { display: flex; justify-content: center; width: 100%; }
+  .page-cachee *, .page-cachee *::before, .page-cachee *::after { animation-play-state: paused !important; }
+  html[data-motion="aucun"] *, html[data-motion="aucun"] *::before, html[data-motion="aucun"] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  html[data-motion="reduite"] *, html[data-motion="reduite"] *::before, html[data-motion="reduite"] *::after { animation-duration: .42s !important; animation-iteration-count: 1 !important; transition-duration: .32s !important; }
+  @media (prefers-reduced-motion: reduce) {
+    html:not([data-motion="complet"]):not([data-motion="aucun"]) *, html:not([data-motion="complet"]):not([data-motion="aucun"]) *::before, html:not([data-motion="complet"]):not([data-motion="aucun"]) *::after { animation-duration: .42s !important; animation-iteration-count: 1 !important; transition-duration: .32s !important; }
+  }
+
+  /* Adaptatif ----------------------------------------------------------
+     Sur téléphone, le dock devient un tiroir latéral ouvert par le bouton
+     hamburger ; les grilles larges s'empilent et restent dans l'écran. */
+  @media (max-width: 900px) {
+    .page { padding-right: 0; }
+    .corps { gap: 0; }
+    main { padding: 16px 16px 24px; }
+    header { margin-right: 0; padding: 0 12px; }
+    .tuiles { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+    .serveurs { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+    .aujourdhui { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+    .ligne-cote { display: none; }
+  }
+  @media (max-width: 700px) {
+    header { gap: 6px; height: 52px; padding: 0 10px; }
+    .icone-btn.menu-bascule { display: grid; }
+    .marque { width: auto; gap: 6px; }
+    .marque b, .horloge { display: none; }
+    .recherche-globale { width: 34px; height: 34px; justify-content: center; padding: 0; }
+    .recherche-globale .t, .recherche-globale kbd { display: none; }
+    .recherche-globale span:first-child { font-size: 15px; }
+    .corps { display: block; min-height: 0; }
+    .menu-voile { position: fixed; inset: 0; z-index: 44; background: var(--voile); }
+    .menu, .menu.icones, .menu.serre, .menu.tres-serre {
+      position: fixed; top: 0; left: 0; right: auto; bottom: 0; z-index: 45;
+      width: min(290px, 86vw); height: 100dvh;
+      padding: calc(12px + env(safe-area-inset-top, 0px)) 10px calc(16px + env(safe-area-inset-bottom, 0px));
+      flex-direction: column; align-items: stretch; gap: 2px;
+      overflow-y: auto; overflow-x: hidden; border-right: 1px solid var(--ligne); border-top: 0;
+      box-shadow: 8px 0 24px rgba(0, 0, 0, .22);
+      transform: translateX(-102%); transition: transform .2s var(--ressort);
+    }
+    .menu.ouvert { transform: translateX(0); }
+    .menu:hover, .menu.icones:hover { width: min(290px, 86vw); margin: 0; box-shadow: 8px 0 24px rgba(0, 0, 0, .22); }
+    .menu .groupe, .menu.tres-serre .groupe.bas, .menu:not(:hover) .groupe.bas { display: block; visibility: visible; height: auto; }
+    .menu .groupe.bas { margin: 14px 10px 4px; }
+    .menu button, .menu.icones button, .menu.serre button, .menu.tres-serre button,
+    .menu:hover button, .menu.icones:hover button {
+      flex: none; width: 100%; min-height: 42px; padding: 0 12px;
+      justify-content: flex-start; flex-direction: row; gap: 12px; font-size: 13.5px;
+    }
+    .menu button .ic, .menu button .ic svg.ico { width: 18px; height: 18px; }
+    .menu button .lib, .menu:hover button .lib, .menu.icones:hover button .lib { display: block; font-size: 13.5px; }
+    .menu button .compteur, .menu:not(:hover) .compteur { position: static; width: auto; height: auto;
+      padding: 0 6px; margin: 0; font-size: 11px; border: 0; background: var(--surface); color: var(--doux); }
+    main { padding: 14px 12px 24px; max-width: none; }
+    .titre-accueil h1 { font-size: 20px; }
+    .barre-vue { gap: 8px; margin-bottom: 14px; }
+    .barre-vue h2 { width: 100%; font-size: 16px; }
+    .champ-recherche, .champ-recherche input { width: 100% !important; }
+    .puces { width: 100%; overflow-x: auto; flex-wrap: nowrap; }
+    .ligne { gap: 8px; padding: 8px 10px; }
+    .ligne-actions { opacity: 1; }
+    .ligne-detail { padding-left: 12px; }
+    .fenetre { width: calc(100vw - 20px); max-height: 90dvh; padding: 16px; border-radius: 10px; }
+    .fenetre .actions { flex-wrap: wrap; }
+    .fenetre .actions .btn { flex: 1; }
+    .emojis { grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); }
+    /* Grilles internes des onglets : une seule colonne sur téléphone. */
+    .reglages, .liste-ssh, .liste-mdp, .ap-grille, .ex-grille, .bo-deux, .rq-grille,
+    .fa-grille, .fa-grille.large, .ech-corps, .mi-corps, .tp-corps, .ct-detail,
+    .boite, .rn-fiche, .tc-tableau, .dp-g53 { grid-template-columns: minmax(0, 1fr) !important; }
+    .tp-form, .tp-grille-reg, .tc-grille, .rn-deux, .rn-trois, .fa-deux, .fa-trois,
+    .ct-deux, .ech-grille, .ech-totaux, .mi-grille, .dp-g2, .dp-g3, .dp-g4,
+    .dp-comp, .dp-deux, .grille-mail, .mo-grille, .cases-reg, .fa-infos {
+      grid-template-columns: minmax(0, 1fr) !important;
+    }
+    .boite { height: auto !important; min-height: 420px; }
+    .toasts { width: calc(100% - 24px); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+    .toast { width: 100%; max-width: none; justify-content: center; text-align: center; }
+    .palette-voile { padding-top: 6vh; }
+    .palette { width: calc(100vw - 20px); }
+    .palette .pied { flex-wrap: wrap; gap: 8px; }
+    .demarrage-symbole { width: 60px; height: 60px; }
+    .demarrage-titre { font-size: 18px; }
+    footer { padding-bottom: 8px; }
+    .assistant-flottant { right: 6px !important; bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+      width: calc(100vw - 12px) !important; height: calc(100dvh - 70px) !important; }
+  }
+</style>
+</head>
+<body>
+<div id="ecran-demarrage" role="status" aria-live="polite">
+  <div class="demarrage-coeur">
+    <div class="demarrage-symbole"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h5l2-8 4 16 2-8h5"/></svg></div>
+    <h1 class="demarrage-titre">Centre de commandement</h1>
+    <div class="demarrage-etapes" id="demarrage-etapes"></div>
+    <div class="demarrage-pied"><button class="btn discret" id="passer-demarrage" type="button">Passer l'introduction</button></div>
+  </div>
+</div>
+<div class="page">
+  <header>
+    <button class="icone-btn menu-bascule" id="btn-menu" type="button" title="Menu" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="onglets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <div class="marque"><span class="logo" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h5l2-8 4 16 2-8h5"/></svg></span><b translate="no">Centre de commandement</b></div>
+    <div class="espace"></div>
+    <button class="recherche-globale" id="btn-palette" title="Rechercher un onglet, un outil, une action (Ctrl + K)"><span>🔎</span><span class="t">Rechercher…</span><kbd>Ctrl K</kbd></button>
+    <div class="espace"></div>
+    <span class="horloge" id="heure">--:--</span>
+    <button class="icone-btn" id="btn-assistant" title="Assistant" aria-label="Assistant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 14.2 9.8 21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3Z"/></svg></button>
+    <button class="icone-btn" id="btn-theme" title="Thème clair ou sombre">🌙</button>
+    <button class="icone-btn" id="btn-quitter" title="Arrêter le tableau de bord">🚪</button>
+  </header>
+
+  <div class="corps">
+  <nav class="menu" id="onglets"></nav>
+  <main id="vues">
+  <section class="vue actif" id="vue-accueil">
+  <div class="titre-accueil"><h1 id="salut">Bonjour</h1><p id="date"></p></div>
+  <div class="aujourdhui" id="aujourdhui"></div>
+
+  <h2>Centre de commandement <span class="compte" id="nb-outils">0</span><span class="espace"></span>
+    <button class="btn" id="btn-edition" title="Ajouter, modifier ou retirer des outils">✏️ Modifier</button></h2>
+  <div class="tuiles" id="tuiles"></div>
+  </section>
+
+  <!-- Onglet Serveurs (son code : web/serveurs.js et les fonctions plus bas) -->
+  <section class="vue" id="vue-serveurs">
+  <div class="barre-vue"><h2>🖥️ Serveurs</h2><span class="espace"></span>
+    <button class="btn" onclick="rafraichirServeurs()">🔄 Actualiser</button></div>
+
+  <div id="bloc-serveurs" hidden>
+  <h2>Serveurs Odoo <span class="compte" id="nb-marche">…</span><span class="espace"></span>
+    <button class="btn discret" id="btn-gadget" title="Ouvrir le gadget « Serveurs Odoo » (ajouter un serveur, comptes…)">🧩 Gadget complet</button>
+  </h2>
+  <div class="lignes" id="serveurs"><div class="vide">Lecture des serveurs…</div></div>
+  </div>
+
+  <div id="bloc-projets" hidden>
+  <h2>Serveurs des projets <span class="compte" id="nb-projets-marche">…</span><span class="espace"></span>
+    <button class="btn discret" onclick="montrerVue('projets')">📦 Projets</button></h2>
+  <div class="lignes" id="serveurs-projets"></div>
+  </div>
+
+  <div class="vide" id="aucun-serveur" hidden>Aucun serveur pour l'instant. Dans l'onglet Projets, ouvrez un projet puis « Configurer » pour ajouter ses serveurs de dev.</div>
+  </section>
+  <footer>Mes outils · tout tourne sur ce PC · <span id="maj"></span></footer>
+  </main>
+  </div>
+</div>
+<div class="menu-voile" id="menu-voile" hidden></div>
+
+<div class="voile" id="voile"><div class="fenetre" id="fenetre"></div></div>
+<div class="palette-voile" id="palette-voile"><div class="palette" role="dialog" aria-label="Palette de commandes">
+  <div class="saisie"><span>🔎</span><input id="palette-saisie" placeholder="Aller à un onglet, lancer un outil, une action…" autocomplete="off" spellcheck="false"></div>
+  <div class="resultats" id="palette-resultats"></div>
+  <div class="pied"><span><kbd>↑</kbd> <kbd>↓</kbd> choisir</span><span><kbd>Entrée</kbd> ouvrir</span><span><kbd>Échap</kbd> fermer</span></div>
+</div></div>
+<div id="toasts"></div>
+
+<script>
+"use strict";
+// Un élément facultatif absent (null, undefined, false) ne doit jamais
+// s'afficher en texte « null » : on l'ignore partout dans la page.
+for (const proto of [Element.prototype, DocumentFragment.prototype]) {
+  for (const nom of ["append", "prepend", "replaceChildren"]) {
+    const original = proto[nom];
+    proto[nom] = function (...enfants) { return original.apply(this, enfants.filter(x => x !== null && x !== undefined && x !== false)); };
+  }
+}
+const $ = (s, el = document) => el.querySelector(s);
+
+// -------------------------------------------------------------- icônes
+// Icônes au trait (web/icones.js). Les emojis écrits par les onglets sont
+// remplacés partout par l'icône correspondante, ou retirés s'ils n'étaient
+// que décoratifs : un seul style d'icônes dans toute l'interface.
+const SVG = "http://www.w3.org/2000/svg";
+function icone(nom, classe = "") {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", ("ico " + classe).trim());
+  svg.innerHTML = ICONES[nom] || ICONES["app-window"];  // données fixes de icones.js
+  return svg;
+}
+const RE_EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{25A0}-\u{25FF}\u{2190}-\u{21FF}]\uFE0F?(?:\u200D[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]\uFE0F?)*/gu;
+const cleEmoji = e => e.replace(/\uFE0F/g, "");
+const estConnu = e => Object.prototype.hasOwnProperty.call(EMOJI_ICONE, cleEmoji(e));
+/** Le texte sans les emojis de l'interface (pour title, placeholder, option). */
+function sansEmoji(texte) {
+  return String(texte).replace(RE_EMOJI, e => (estConnu(e) ? "" : e)).replace(/^\s+/, "").replace(/\s{2,}/g, " ");
+}
+const EXCLUS = "svg, script, style, textarea, input, pre, code, [contenteditable=''], [contenteditable='true'], .sans-icone";
+function remplacerEmojis(noeud) {
+  const texte = noeud.nodeValue;
+  RE_EMOJI.lastIndex = 0;
+  if (!texte || !RE_EMOJI.test(texte)) return;
+  const parent = noeud.parentElement;
+  if (!parent || parent.closest(EXCLUS)) return;
+  if (parent.tagName === "OPTION" || parent.tagName === "TITLE") { noeud.nodeValue = sansEmoji(texte); return; }
+  const morceaux = [];
+  let reste = texte, change = false;
+  RE_EMOJI.lastIndex = 0;
+  let dernier = 0;
+  for (const m of texte.matchAll(RE_EMOJI)) {
+    if (!estConnu(m[0])) continue;
+    change = true;
+    morceaux.push(texte.slice(dernier, m.index));
+    dernier = m.index + m[0].length;
+    const nom = EMOJI_ICONE[cleEmoji(m[0])];
+    if (nom) morceaux.push({ nom });
+    else if (texte[dernier] === " ") dernier += 1;  // emoji décoratif retiré, avec son espace
+  }
+  if (!change) return;
+  morceaux.push(texte.slice(dernier));
+  const fragment = document.createDocumentFragment();
+  morceaux.forEach((m, i) => {
+    if (typeof m === "string") {
+      // Après une icône, l'espace est remplacé par une marge.
+      const precedent = morceaux[i - 1];
+      const txt = precedent && typeof precedent === "object" ? m.replace(/^ /, "") : m;
+      if (txt) fragment.append(document.createTextNode(txt));
+    } else {
+      const suivant = morceaux.slice(i + 1).find(x => typeof x === "string") || "";
+      fragment.append(icone(m.nom, suivant.trim() ? "av" : ""));
+    }
+  });
+  noeud.replaceWith(fragment);
+}
+function traiterEmojis(racine) {
+  if (racine.nodeType === 3) return remplacerEmojis(racine);
+  if (racine.nodeType !== 1 || racine.closest?.(EXCLUS)) return;
+  const marcheur = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT);
+  const noeuds = [];
+  while (marcheur.nextNode()) noeuds.push(marcheur.currentNode);
+  noeuds.forEach(remplacerEmojis);
+  for (const e of [racine, ...racine.querySelectorAll("[title],[placeholder]")]) {
+    for (const a of ["title", "placeholder"]) if (e.hasAttribute?.(a)) {
+      const v = e.getAttribute(a), propre = sansEmoji(v);
+      if (propre !== v) e.setAttribute(a, propre);
+    }
+  }
+}
+new MutationObserver(mutations => {
+  for (const m of mutations) {
+    if (m.type === "characterData") remplacerEmojis(m.target);
+    else m.addedNodes.forEach(traiterEmojis);
+  }
+}).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+document.addEventListener("DOMContentLoaded", () => traiterEmojis(document.body));
+// S.systeme : "windows" ou "linux" (donné par /api/onglets).
+const S = { config: null, edition: false, serveurs: null, systeme: "windows", mouvement: "auto" };
+/** Vrai quand Mes outils tourne sous Linux. */
+const surLinux = () => S.systeme === "linux";
+/** Le texte qui convient au système : selonSysteme("…Windows…", "…Linux…"). */
+const selonSysteme = (windows, linux) => (surLinux() ? linux : windows);
+// Icônes proposées pour les tuiles (web/icones.js).
+const ICONES_TUILES = ["app-window", "folder", "folder-open", "file", "files", "file-code", "code", "terminal", "globe", "link",
+  "receipt", "calculator", "briefcase", "chart-column", "trending-up", "calendar", "mail", "message-square", "notebook-pen", "book-open",
+  "database", "server", "monitor", "laptop", "smartphone", "package", "container", "wrench", "settings", "rocket",
+  "kanban", "target", "lightbulb", "palette", "image", "video", "music", "camera", "shopping-cart", "cloud",
+  "lock", "key-round", "shield", "users", "user", "graduation-cap", "heart", "coffee", "gamepad-2", "printer"];
+/** L'icône d'un onglet : un <svg> (copié, il peut servir à plusieurs endroits),
+    un nom d'icône, ou un ancien emoji. */
+function iconeOnglet(i) {
+  if (i && typeof i === "object") return i.cloneNode(true);
+  if (typeof i === "string" && ICONES[i]) return icone(i);
+  return i || icone("app-window");
+}
+/** L'icône d'une tuile : son choix (icone), sinon celle de son ancien emoji. */
+function iconeOutil(o) {
+  if (o.icone && ICONES[o.icone]) return o.icone;
+  const d = o.emoji ? EMOJI_ICONE[cleEmoji(o.emoji)] : null;
+  return d || "app-window";
+}
+const COULEURS = ["#5b5bd6", "#e5603e", "#12a37a", "#d99a0b", "#d6457a", "#2f7ae5", "#8b5cf6", "#0e9aa7", "#64748b"];
+const TYPES = {
+  // aideLinux : l'aide affichée sous Linux, si elle diffère.
+  dossier: { emoji: "📂", nom: "Dossier", aide: "Chemin du dossier, ex. C:\\Users\\vous\\Documents",
+    aideLinux: "Chemin du dossier, ex. /home/vous/Documents" },
+  fichier: { emoji: "📄", nom: "Fichier / programme", aide: "Chemin d'un fichier, d'un .exe ou d'un .bat",
+    aideLinux: "Chemin d'un fichier, d'un programme ou d'un script .sh" },
+  lien: { emoji: "🌐", nom: "Page web", aide: "Adresse, ex. https://www.odoo.com" },
+  appli_web: { emoji: "🧩", nom: "Appli locale", aide: "Adresse de l'appli, ex. http://127.0.0.1:8765/" },
+};
+
+// ------------------------------------------------------------- outils
+async function api(chemin, donnees) {
+  // « X-Mes-Outils » : le serveur refuse tout ordre qui ne le porte pas (voir hub.py).
+  const r = await fetch(chemin, donnees === undefined ? { headers: { "X-Mes-Outils": "1" } } : {
+    method: "POST", headers: { "Content-Type": "application/json", "X-Mes-Outils": "1" }, body: JSON.stringify(donnees),
+  });
+  const json = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(I18N.traduire(json.erreur || "Erreur " + r.status));
+  return json;
+}
+const CENTRE_EVENTS = (() => {
+  const abonnements = new Map();
+  const etats = new Set(["demandé", "en cours", "confirmé", "échoué"]);
+  const recus = new Set();
+  function recevoir(e) {
+    if (!e || typeof e.type !== "string" || typeof e.source !== "string" || !etats.has(e.state) || !e.timestamp) return;
+    if (e.id && recus.has(e.id)) return;
+    if (e.id) {
+      recus.add(e.id);
+      if (recus.size > 512) recus.delete(recus.values().next().value);
+    }
+    for (const f of [...(abonnements.get(e.type) || []), ...(abonnements.get("*") || [])]) f(e);
+    document.dispatchEvent(new CustomEvent("centre:evenement", { detail: e }));
+  }
+  return {
+    subscribe(type, f) {
+      if (!abonnements.has(type)) abonnements.set(type, new Set());
+      abonnements.get(type).add(f);
+      return () => abonnements.get(type)?.delete(f);
+    },
+    receive: recevoir,
+    publish(type, source, state, detail = "") {
+      const event = { type, source, state, timestamp: new Date().toISOString(), detail };
+      return api("/api/evenements/publier", event).then(recevoir).catch(error => {
+        console.error("Événement non transmis au serveur local.", error);
+        return null;
+      });
+    },
+  };
+})();
+window.CENTRE_EVENTS = CENTRE_EVENTS;
+const animationsCentre = (() => {
+  let retrait;
+  return CENTRE_EVENTS.subscribe("*", event => {
+    if (event.state !== "confirmé" && event.state !== "échoué") return;
+    const logo = $(".marque .logo");
+    if (!logo) return;
+    clearTimeout(retrait);
+    logo.classList.remove("reagit");
+    void logo.offsetWidth;
+    logo.classList.add("reagit");
+    retrait = setTimeout(() => logo.classList.remove("reagit"), 600);
+  });
+})();
+document.addEventListener("visibilitychange", () => document.body.classList.toggle("page-cachee", document.hidden));
+function appliquerMouvement(choix) {
+  const valides = ["auto", "complet", "reduite", "aucun"];
+  S.mouvement = valides.includes(choix) ? choix : "auto";
+  document.documentElement.dataset.motion = S.mouvement;
+}
+function el(tag, attrs = {}, ...enfants) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v;
+    else if (k === "style") e.setAttribute("style", v);
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "value") e.value = v;
+    else if (k === "title" || k === "placeholder") e.setAttribute(k, I18N.traduire(String(v)));
+    else if (v !== false && v !== null && v !== undefined) e.setAttribute(k, v);
+  }
+  // flat(Infinity) : une liste d'éléments peut en contenir d'autres (bloc
+  // « Demain » de l'accueil) ; sans ça, elle s'affiche en texte brut.
+  for (const c of enfants.flat(Infinity)) {
+    if (c === null || c === undefined || c === false) continue;
+    e.append(typeof c === "string" ? I18N.traduire(c) : c);
+  }
+  return e;
+}
+function toast(message, type = "", duree = 3000) {
+  const texte = sansEmoji(I18N.traduire(String(message))).replace(/[\p{Extended_Pictographic}]\uFE0F?/gu, "").trim();
+  const bloc = el("div", { class: "toast " + type },
+    icone(type === "succes" ? "circle-check" : type === "erreur" ? "circle-alert" : "info"), el("span", { class: "sans-icone" }, texte));
+  $("#toasts").append(bloc);
+  setTimeout(() => { bloc.classList.add("part"); setTimeout(() => bloc.remove(), 300); }, duree);
+}
+function fenetre(contenu, petite = false) {
+  const f = $("#fenetre");
+  f.className = "fenetre" + (petite ? " petite" : "");
+  f.style.width = ""; f.style.background = "";  // une note ou un mail a pu les changer
+  f.replaceChildren(...contenu);
+  $("#voile").classList.add("visible");
+}
+function fermer() { $("#voile").classList.remove("visible"); }
+$("#voile").addEventListener("mousedown", e => { if (e.target.id === "voile") fermer(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") fermer(); });
+function confirmer(icone, titre, texte, oui = "Oui") {
+  return new Promise(resolve => {
+    const fin = v => { fermer(); resolve(v); };
+    fenetre([el("div", { class: "gros" }, icone), el("h3", {}, I18N.traduire(titre)), el("p", {}, I18N.traduire(texte)),
+      el("div", { class: "actions" },
+        el("button", { class: "btn", onclick: () => fin(false) }, "Annuler"),
+        el("button", { class: "btn principal", onclick: () => fin(true) }, oui))], true);
+  });
+}
+
+/** La fenêtre « Choisir un dossier » du système. Renvoie le chemin, ou null. */
+async function choisirDossier(titre = "Choisir un dossier", depart = "") {
+  try { return (await api("/api/reglages/choisir_dossier", { titre: I18N.traduire(titre), depart })).chemin; }
+  catch (e) { toast("😕 " + e.message, "erreur"); return null; }
+}
+/** Copie un texte dans le presse-papiers, avec un petit message. */
+async function copier(texte, message = "📋 Copié") {
+  try { await navigator.clipboard.writeText(texte); toast(message, "succes", 1500); }
+  catch { toast("😕 Copie impossible", "erreur"); }
+}
+
+// ------------------------------------------------------- en-tête, accueil
+function horloge() {
+  const d = new Date();
+  $("#heure").textContent = d.toLocaleTimeString(I18N.locale(), { hour: "2-digit", minute: "2-digit" });
+  const date = d.toLocaleDateString(I18N.locale(), { weekday: "long", day: "numeric", month: "long" });
+  $("#date").textContent = date.charAt(0).toUpperCase() + date.slice(1);
+  const h = d.getHours();
+  const assistant = window.CENTRE_ASSISTANT;
+  if (assistant?.salutation && assistant.identite?.nom) {
+    const prenom = typeof S.config?.prenom === "string" ? S.config.prenom.trim() : "";
+    $("#salut").textContent = t(assistant.salutation, {
+      assistant: assistant.identite.nom,
+      prenom: prenom ? `, ${prenom}` : "",
+    });
+  } else {
+    const salut = t(h < 5 ? "Bonne nuit" : h < 12 ? "Bonjour" : h < 18 ? "Bon après-midi" : "Bonsoir");
+    $("#salut").textContent = S.config?.prenom ? `${salut}, ${S.config.prenom}` : salut;
+  }
+}
+
+// -------------------------------------------------------------- tuiles
+async function chargerOutils() {
+  const config = await api("/api/outils");
+  // Ne redessiner que si quelque chose a changé : un clic en cours ne doit
+  // pas tomber sur une tuile qui vient d'être remplacée.
+  const empreinte = JSON.stringify(config);
+  if (empreinte === S.empreinte) return;
+  S.empreinte = empreinte;
+  S.config = config;
+  horloge();
+  afficherTuiles();
+}
+function tuile(outil, apercu = false) {
+  const statut = outil.type === "appli_web"
+    ? el("div", { class: "etat" }, el("span", { class: "point" + (outil.en_marche ? " marche" : "") }), outil.en_marche ? "En marche" : "Prêt à lancer")
+    : outil.introuvable ? el("div", { class: "etat", style: "color:var(--rouge)" }, "⚠️ Introuvable")
+    : null;
+  const t = el("button", { class: "tuile", style: `--c:${outil.couleur || "#6c4cf5"}` },
+    el("div", { class: "emoji" }, icone(iconeOutil(outil))),
+    el("div", { class: "nom" }, outil.nom ? document.createTextNode(outil.nom) : "Sans nom"),
+    el("div", { class: "desc" }, document.createTextNode(outil.description || "")),
+    statut);
+  if (!apercu) {
+    t.append(el("div", { class: "actions-edition" },
+      el("span", { class: "rond", title: "Modifier", onclick: e => { e.stopPropagation(); editer(outil); } }, "✎"),
+      el("span", { class: "rond suppr", title: "Retirer", onclick: e => { e.stopPropagation(); retirer(outil); } }, "✕")));
+    t.addEventListener("click", () => S.edition ? editer(outil) : lancer(outil, t));
+  }
+  return t;
+}
+function afficherTuiles() {
+  const box = $("#tuiles");
+  const outils = S.config.outils;
+  box.classList.toggle("edition", S.edition);
+  box.replaceChildren(...outils.map((o, i) => { const t = tuile(o); t.style.animationDelay = `${i * 60}ms`; return t; }));
+  if (S.edition || !outils.length) {
+    box.append(el("button", { class: "tuile ajout", onclick: () => editer(null) },
+      el("div", { class: "emoji" }, "➕"), "Ajouter un outil"));
+  }
+  $("#nb-outils").textContent = outils.length;
+}
+async function lancer(outil, t) {
+  t.classList.remove("lance"); void t.offsetWidth; t.classList.add("lance");
+  try {
+    await api("/api/lancer", { id: outil.id });
+    toast(`${outil.emoji || "🚀"} ${outil.nom} : ${I18N.t("c'est parti !")}`, "succes");
+    setTimeout(chargerOutils, 1500);
+  } catch (e) { toast("😕 " + e.message, "erreur", 5500); }
+}
+$("#btn-edition").onclick = () => {
+  S.edition = !S.edition;
+  $("#btn-edition").classList.toggle("actif", S.edition);
+  $("#btn-edition").textContent = t(S.edition ? "✅ Terminé" : "✏️ Modifier");
+  if (S.config) afficherTuiles();
+};
+
+async function enregistrer() {
+  const outils = S.config.outils.map(({ en_marche, introuvable, ...o }) => o);
+  await api("/api/enregistrer", { outils });
+  await chargerOutils();
+}
+async function retirer(outil) {
+  if (!(await confirmer("👋", t("Retirer « {nom} » ?", { nom: outil.nom }), "La tuile disparaît du tableau de bord. Le dossier ou le programme n'est pas touché.", "Retirer"))) return;
+  S.config.outils = S.config.outils.filter(o => o.id !== outil.id);
+  await enregistrer();
+  toast("Tuile retirée");
+}
+
+// -------------------------------------------------- ajouter / modifier
+function editer(outil) {
+  const brouillon = outil ? structuredClone(outil) : { nom: "", icone: "app-window", couleur: COULEURS[0], type: "dossier", cible: "", description: "" };
+  brouillon.icone = iconeOutil(brouillon);
+  delete brouillon.en_marche; delete brouillon.introuvable;
+  const apercu = el("div", { class: "apercu-tuile" });
+  const majApercu = () => apercu.replaceChildren(tuile(brouillon, true));
+
+  const emojis = el("div", { class: "emojis" }, ICONES_TUILES.map(nom =>
+    el("button", { type: "button", title: nom, class: nom === brouillon.icone ? "choisi" : "", onclick: e => {
+      brouillon.icone = nom; delete brouillon.emoji;
+      [...emojis.children].forEach(b => b.classList.toggle("choisi", b === e.currentTarget)); majApercu();
+    } }, icone(nom))));
+  const couleurs = el("div", { class: "couleurs" }, COULEURS.map(c =>
+    el("button", { type: "button", style: `background:${c}`, class: c === brouillon.couleur ? "choisi" : "", onclick: e => {
+      brouillon.couleur = c; [...couleurs.children].forEach(b => b.classList.toggle("choisi", b === e.currentTarget)); majApercu();
+    } })));
+  const zoneCible = el("div");
+  const dessinerCible = () => {
+    const t = TYPES[brouillon.type] || TYPES.dossier;
+    const enfants = [el("label", { class: "champ" }, brouillon.type === "lien" || brouillon.type === "appli_web" ? "Adresse" : "Chemin",
+      el("input", { value: brouillon.cible || "", placeholder: (surLinux() && t.aideLinux) || t.aide, oninput: e => { brouillon.cible = e.target.value.trim(); } }))];
+    if (brouillon.type === "lien") {
+      enfants.push(el("label", { class: "champ", style: "flex-direction:row;align-items:center;gap:8px" },
+        el("input", { type: "checkbox", checked: brouillon.fenetre_appli ? "" : null, style: "width:18px;height:18px;accent-color:var(--violet)",
+          onchange: e => { brouillon.fenetre_appli = e.target.checked; } }),
+        "Ouvrir dans sa propre fenêtre (sans barre d'adresse), comme une application"));
+    }
+    if (brouillon.type === "appli_web") {
+      enfants.push(
+        el("label", { class: "champ" }, "Port de l'appli",
+          el("input", { type: "number", value: brouillon.port ?? "", placeholder: "ex. 8765", oninput: e => { brouillon.port = e.target.value ? Number(e.target.value) : undefined; } })),
+        el("label", { class: "champ" }, "Commande de démarrage (un élément par ligne)",
+          el("textarea", { rows: 3, value: (brouillon.commande || []).join("\n"), placeholder: selonSysteme("C:\\…\\pythonw.exe\nC:\\…\\serveur.py", "/usr/bin/python3\n/home/…/serveur.py"),
+            oninput: e => { brouillon.commande = e.target.value.split("\n").map(x => x.trim()).filter(Boolean); } }),
+          el("small", {}, "Lancée seulement si rien ne répond sur le port.")));
+    }
+    zoneCible.replaceChildren(...enfants);
+  };
+  const types = el("div", { class: "types" }, Object.entries(TYPES).map(([cle, t]) =>
+    el("button", { type: "button", class: cle === brouillon.type ? "choisi" : "", onclick: e => {
+      brouillon.type = cle; [...types.children].forEach(b => b.classList.toggle("choisi", b === e.currentTarget)); dessinerCible(); majApercu();
+    } }, el("span", {}, t.emoji), t.nom)));
+
+  fenetre([
+    el("h3", {}, outil ? "✏️ Modifier l'outil" : "✨ Nouvel outil"),
+    apercu,
+    el("label", { class: "champ" }, "Nom", el("input", { value: brouillon.nom, placeholder: "ex. Comptes rendus", oninput: e => { brouillon.nom = e.target.value; majApercu(); } })),
+    el("label", { class: "champ" }, "Petite description", el("input", { value: brouillon.description || "", placeholder: "ex. Mes notes de réunion", oninput: e => { brouillon.description = e.target.value; majApercu(); } })),
+    el("label", { class: "champ" }, "Icône", emojis),
+    el("label", { class: "champ" }, "Couleur", couleurs),
+    el("label", { class: "champ" }, "Ce qu'il ouvre", types),
+    zoneCible,
+    el("div", { class: "actions" },
+      el("button", { class: "btn", onclick: fermer }, "Annuler"),
+      el("button", { class: "btn principal", onclick: async () => {
+        if (!brouillon.nom.trim()) { toast("Donnez-lui un nom 😉", "erreur"); return; }
+        if (!brouillon.cible) { toast("Indiquez ce qu'il faut ouvrir", "erreur"); return; }
+        if (outil) {
+          S.config.outils = S.config.outils.map(o => o.id === outil.id ? brouillon : o);
+        } else {
+          brouillon.id = brouillon.nom.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + Date.now().toString(36);
+          S.config.outils.push(brouillon);
+        }
+        try { await enregistrer(); fermer(); toast(outil ? "✏️ Outil modifié" : "🎉 Nouvel outil ajouté !", "succes"); }
+        catch (e) { toast("😕 " + e.message, "erreur"); }
+      } }, outil ? "Enregistrer" : "Ajouter"))]);
+  dessinerCible(); majApercu();
+}
+
+// ------------------------------------------------------ serveurs Odoo
+const CLASSE_ETAT = { "En marche": "marche", "Démarrage…": "demarrage", "Arrêté": "", "Port occupé (autre programme)": "occupe" };
+async function chargerServeurs() {
+  try {
+    S.serveurs = await api("/api/serveurs");
+    afficherServeurs();
+    $("#maj").textContent = t("serveurs vérifiés à {heure}", { heure: new Date().toLocaleTimeString(I18N.locale()) });
+  } catch (e) {
+    $("#serveurs").replaceChildren(el("div", { class: "vide" }, "😕 Impossible de lire les serveurs : " + e.message));
+  }
+}
+function afficherServeurs() {
+  const box = $("#serveurs");
+  const empreinte = JSON.stringify(S.serveurs);
+  if (empreinte === S.empreinteServeurs) return;
+  S.empreinteServeurs = empreinte;
+  $("#bloc-serveurs").hidden = !S.serveurs.disponible && !S.serveurs.erreur;
+  majVideServeurs();
+  if (S.serveurs.erreur) {
+    $("#nb-marche").textContent = "—";
+    box.replaceChildren(el("div", { class: "vide" }, "😕 " + t("Le gadget « Serveurs Odoo » ne se charge pas : {e}", { e: S.serveurs.erreur })));
+    return;
+  }
+  if (!S.serveurs.disponible) return;
+  const liste = S.serveurs.serveurs;
+  if (!liste.length) { box.replaceChildren(el("div", { class: "vide" }, "Aucun serveur : ajoutez-en depuis le gadget complet.")); return; }
+  const marche = liste.filter(s => s.etat === "En marche").length;
+  $("#nb-marche").textContent = t("{n} / {total} en marche", { n: marche, total: liste.length });
+  box.replaceChildren(...liste.map(s => {
+    const classe = CLASSE_ETAT[s.etat] ?? "";
+    const enRoute = s.etat === "En marche" || s.etat === "Démarrage…";
+    return ligneServeur({
+      icone: s.reference ? "shield" : "database", point: classe, titre: s.base,
+      tags: [s.reference ? "référence" : null, s.conf], meta: "port " + s.port,
+      etat: t(s.etat), couleur: COULEUR_ETAT[classe] || "gris", enRoute, occupe: s.etat.startsWith("Port"),
+      actions: { demarrer: () => serveur("demarrer", s), arreter: () => serveur("arreter", s),
+        ouvrir: () => serveur("ouvrir", s), journal: () => serveur("journal", s) } });
+  }));
+}
+/** Une ligne de l'onglet Serveurs (Odoo ou projet). */
+const COULEUR_ETAT = { marche: "vert", demarrage: "ambre", occupe: "rouge", "": "gris" };
+function ligneServeur(o) {
+  return el("div", { class: "ligne" },
+    el("span", { class: "ligne-ic", title: o.etat }, icone(o.icone), el("span", { class: "point " + (o.point || "") })),
+    el("div", { class: "ligne-corps" },
+      el("div", { class: "ligne-titre" }, el("span", { title: o.titre }, document.createTextNode(o.titre)),
+        ...(o.tags || []).filter(Boolean).map(x => el("span", { class: "tag" }, x))),
+      el("div", { class: "ligne-meta" }, o.meta)),
+    el("div", { class: "ligne-cote" }, el("span", { class: "etat-txt " + o.couleur }, o.etat)),
+    el("div", { class: "ligne-actions" },
+      o.enRoute
+        ? el("button", { class: "icone-btn stop", title: "Arrêter", onclick: o.actions.arreter }, icone("square"))
+        : el("button", { class: "icone-btn go", title: "Démarrer", disabled: o.occupe ? "" : null, onclick: o.actions.demarrer }, icone("play")),
+      el("button", { class: "icone-btn", title: "Ouvrir dans le navigateur", disabled: o.sansAdresse ? "" : null, onclick: o.actions.ouvrir }, icone("external-link")),
+      o.actions.journal ? el("button", { class: "icone-btn", title: "Journal", onclick: o.actions.journal }, icone("scroll-text")) : null));
+}
+async function serveur(action, s) {
+  if (action === "demarrer" && s.reference &&
+      !(await confirmer("🛡️", "Base de référence", t("« {base} » ne doit pas être modifiée. Démarrer quand même son serveur ?", { base: s.base }), "Démarrer"))) return;
+  if (action === "arreter" && !(await confirmer("✋", t("Arrêter {base} ?", { base: s.base }), t("Seul le serveur Odoo du port {port} est arrêté.", { port: s.port }), "Arrêter"))) return;
+  if (action === "ouvrir" && s.etat !== "En marche" &&
+      !(await confirmer("🤔", "Serveur pas prêt", "Il ne répond pas encore. Ouvrir quand même ?", "Ouvrir"))) return;
+  try {
+    await api("/api/serveur", { action, port: s.port });
+    if (action === "demarrer") toast("🚀 " + t("{base} démarre…", { base: s.base }), "succes");
+    if (action === "arreter") toast("😴 " + t("{base} arrêté", { base: s.base }));
+    setTimeout(chargerServeurs, 600);
+  } catch (e) { toast("😕 " + e.message, "erreur", 5500); }
+}
+$("#btn-gadget").onclick = () => api("/api/gadget", {}).catch(e => toast("😕 " + e.message, "erreur"));
+$("#btn-quitter").onclick = async () => {
+  // Avec la bulle, le tableau de bord reste disponible : on ferme juste la fenêtre.
+  if (S.config?.bulle) { window.close(); return; }
+  if (!(await confirmer("🚪", "Fermer le tableau de bord ?", "Les serveurs Odoo et les outils déjà lancés continuent de tourner.", "Fermer"))) return;
+  await api("/api/quitter", {}).catch(() => {});
+  document.body.replaceChildren(el("div", { style: "height:100vh;display:grid;place-items:center;text-align:center;font-family:Segoe UI" },
+    el("div", {}, el("div", { style: "font-size:70px" }, "👋"), el("h2", {}, "À bientôt !"), el("p", { style: "color:var(--doux)" }, "Vous pouvez fermer cette fenêtre."))));
+  setTimeout(() => window.close(), 1200);
+};
+
+// ------------------------------------------------------------ onglets
+// Chaque fichier outil/web/<nom>.js est chargé au démarrage et s'enregistre :
+//   VUES.<nom> = { afficher, titre: "Titre", icone: "🧩", groupe: "dev", ordre: 50 }
+// afficher() est appelée à chaque ouverture de l'onglet (section #vue-<nom>).
+// Groupes : quotidien, dev, outils, systeme.
+window.VUES = window.VUES || {};
+const GROUPES = { quotidien: "Au quotidien", clients: "Clients et ventes", organisation: "Organisation",
+  dev: "Développement", outils: "Petits outils", systeme: "Mes outils" };
+// Métiers proposés au premier lancement (config.PROFILS).
+const PROFILS = {
+  freelance: { titre: "Freelance", icone: "briefcase", detail: "Clients, devis, factures, temps passé." },
+  assistant_virtuel: { titre: "Assistant(e) virtuel(le)", icone: "headset", detail: "Plusieurs clients, tâches, messages types." },
+  assistant_direction: { titre: "Assistant(e) de direction", icone: "calendar-check", detail: "Agenda, réunions, déplacements, documents." },
+  developpeur: { titre: "Développeur", icone: "code", detail: "Projets, serveurs, GitHub, outils techniques." },
+  personnalise: { titre: "Je choisis moi-même", icone: "settings", detail: "Partir de zéro et cocher ce qui sert." },
+};
+const TOUS_PROFILS = ["freelance", "assistant_virtuel", "assistant_direction", "developpeur"];
+// Applications toujours présentes (jamais désactivables).
+const APPS_FIXES = ["accueil", "applications", "reglages"];
+// Catalogue des applications écrites avant la page Applications : description,
+// métiers, catégorie. Ce qu'un onglet déclare lui-même dans VUES l'emporte,
+// sauf la catégorie, imposée ici quand elle a changé (SURCHARGES).
+const CATALOGUE = {
+  mails: { description: "Votre boîte mail (Gmail, Yahoo, OVH…) : lire, répondre, écrire.", profils: TOUS_PROFILS },
+  notes: { description: "Notes en cartes ou listes à cocher, épinglées, avec rappel.", profils: TOUS_PROFILS },
+  agenda: { description: "Rendez-vous de la semaine et du mois, rappels par la bulle.", profils: TOUS_PROFILS },
+  motsdepasse: { description: "Coffre chiffré pour vos mots de passe et codes.", profils: TOUS_PROFILS },
+  temps: { description: "Chrono par projet ou client, Pomodoro, export pour la facturation.", profils: TOUS_PROFILS },
+  presse_papiers: { description: "Les derniers textes copiés, pour les retrouver en un clic.", profils: TOUS_PROFILS },
+  extraits: { description: "Vos commandes et bouts de code favoris.", profils: ["developpeur"] },
+  boite: { description: "JWT, JSON, Base64, UUID, expressions régulières…", profils: ["developpeur"] },
+  serveurs: { description: "Vos serveurs de dev et vos serveurs Odoo : démarrer, arrêter, journal.", profils: ["developpeur"] },
+  projets: { description: "Vos projets : VS Code, terminal, serveurs de dev, état Git.", profils: ["developpeur"] },
+  github: { description: "Dépôts, pull requests, issues, état des tests GitHub.", profils: ["developpeur"] },
+  ports: { description: "Quel programme occupe tel port, et l'arrêter.", profils: ["developpeur"] },
+  conteneurs: { description: "Conteneurs Docker : démarrer, arrêter, journaux.", profils: ["developpeur"] },
+  requetes: { description: "Tester une API : requêtes, réponses, historique.", profils: ["developpeur"] },
+  ssh: { description: "Une clé par serveur, posée en un clic.", profils: ["developpeur"] },
+};
+// titreMenu : libellé plus court dans le menu (le titre complet reste en info-bulle).
+const SURCHARGES = { temps: { groupe: "clients", ordre: 40 }, presse_papiers: { groupe: "organisation", ordre: 50 },
+  reunions: { titreMenu: "Réunions et trajets" } };
+// Onglets écrits avant le menu latéral (ils ne déclarent que afficher()).
+const ONGLETS_CONNUS = {
+  accueil: { titre: "Accueil", icone: "🏠", groupe: "quotidien", ordre: 0 },
+  mails: { titre: "Mails", icone: "✉️", groupe: "quotidien", ordre: 10 },
+  notes: { titre: "Notes", icone: "📝", groupe: "quotidien", ordre: 20 },
+  agenda: { titre: "Agenda", icone: "📅", groupe: "quotidien", ordre: 30 },
+  motsdepasse: { titre: "Mots de passe", icone: "🔐", groupe: "quotidien", ordre: 40 },
+  github: { titre: "GitHub", icone: "🐙", groupe: "dev", ordre: 20 },
+  ssh: { titre: "SSH", icone: "🔑", groupe: "dev", ordre: 60 },
+};
+VUES.accueil = { afficher: () => afficherAujourdhui() };
+function infosOnglet(nom) { return { ...(ONGLETS_CONNUS[nom] || {}), ...(CATALOGUE[nom] || {}), ...(VUES[nom] || {}), ...(SURCHARGES[nom] || {}) }; }
+/** Vrai si l'application est active (choisie au premier lancement ou dans
+    la page Applications ; anciennes installations : tout sauf les masqués). */
+function appActive(nom) {
+  if (APPS_FIXES.includes(nom)) return true;
+  if (Array.isArray(S.appsActives)) return S.appsActives.includes(nom);
+  return !(S.masques || []).includes(nom);
+}
+/** Les onglets qui ont un titre, avec leurs infos (Réglages s'en sert). */
+function listeOnglets() {
+  return Object.keys(VUES).filter(n => $("#vue-" + n) && infosOnglet(n).titre).map(n => ({ nom: n, ...infosOnglet(n) }));
+}
+function construireMenu() {
+  const parGroupe = {};
+  for (const o of listeOnglets()) {
+    if (!appActive(o.nom)) continue;
+    (parGroupe[o.groupe || "outils"] ||= []).push(o);
+  }
+  const nav = $("#onglets");
+  nav.replaceChildren();
+  for (const g of Object.keys(GROUPES)) {
+    const liste = (parGroupe[g] || []).sort((a, b) => (a.ordre ?? 99) - (b.ordre ?? 99));
+    if (!liste.length) continue;
+    // « Mes outils » (Réglages) tout en bas du dock.
+    nav.append(el("div", { class: "groupe" + (g === "systeme" ? " bas" : "") }, GROUPES[g]));
+    for (const o of liste) {
+      const titre = I18N.traduire(o.titre);
+      nav.append(el("button", { "data-vue": o.nom, title: titre, onclick: () => montrerVue(o.nom) },
+        el("span", { class: "ic" }, iconeOnglet(o.icone)), el("span", { class: "lib" }, o.titreMenu ? I18N.traduire(o.titreMenu) : titre),
+        o.nom === "mails" ? el("span", { class: "compteur", id: "compteur-mails", hidden: "" }) : null));
+    }
+  }
+  if (S.vue) nav.querySelectorAll("button").forEach(b => b.classList.toggle("actif", b.dataset.vue === S.vue));
+  if (S.mailsNonLus) majCompteurMails(S.mailsNonLus);
+  ajusterMenu();
+}
+/** Menu collant s'il tient dans la fenêtre, sinon il défile avec la page. */
+function ajusterMenu() {
+  const nav = $("#onglets");
+  document.documentElement.style.setProperty("--entete", $("header").offsetHeight + "px");
+  nav.classList.remove("serre", "tres-serre", "icones");
+  // Sur téléphone, la navigation est une barre horizontale en bas : la
+  // compacter par hauteur n'a pas de sens et casserait les libellés.
+  if (matchMedia("(max-width: 700px)").matches) return;
+  // Le dock a la hauteur de la fenêtre : du plus confortable au plus
+  // compact, jusqu'à ce que tout son contenu tienne (jamais de défilement).
+  for (const etape of ["serre", "tres-serre", "icones"]) {
+    if (nav.scrollHeight <= nav.clientHeight + 1) break;
+    nav.classList.add(etape);
+  }
+}
+addEventListener("resize", () => ajusterMenu());
+
+// Menu hamburger (téléphone) : le tiroir se referme au choix d'un onglet,
+// au clic sur le voile, avec Échap, ou dès que la fenêtre redevient large.
+(() => {
+  const bouton = $("#btn-menu"), voile = $("#menu-voile"), tiroir = $("#onglets");
+  const fermer = () => {
+    tiroir?.classList.remove("ouvert");
+    if (voile) voile.hidden = true;
+    bouton?.setAttribute("aria-expanded", "false");
+  };
+  bouton?.addEventListener("click", () => {
+    const ouvert = tiroir?.classList.toggle("ouvert") || false;
+    if (voile) voile.hidden = !ouvert;
+    bouton.setAttribute("aria-expanded", String(ouvert));
+  });
+  voile?.addEventListener("click", fermer);
+  tiroir?.addEventListener("click", e => { if (e.target.closest("button")) fermer(); });
+  addEventListener("keydown", e => { if (e.key === "Escape") fermer(); });
+  addEventListener("resize", () => { if (innerWidth > 700) fermer(); });
+})();
+
+function montrerVue(nom) {
+  if (!$("#vue-" + nom) || !VUES[nom]) nom = "accueil";
+  document.querySelectorAll(".vue").forEach(v => v.classList.toggle("actif", v.id === "vue-" + nom));
+  document.querySelectorAll("#onglets button").forEach(b => b.classList.toggle("actif", b.dataset.vue === nom));
+  S.vue = nom;
+  CENTRE_EVENTS.publish("navigation.onglet", "interface", "confirmé", nom);
+  try { VUES[nom]?.afficher(); } catch (e) { console.error(e); toast("😕 " + e.message, "erreur"); }
+  history.replaceState(null, "", "#" + nom);
+}
+window.addEventListener("hashchange", () => { const v = location.hash.slice(1); if (v && v !== S.vue) montrerVue(v); });
+function chargerScript(src) {
+  return new Promise(resolve => {
+    const sc = document.createElement("script");
+    sc.src = src; sc.onload = () => resolve(true);
+    sc.onerror = () => { console.error("Onglet illisible : " + src); resolve(false); };
+    document.body.append(sc);
+  });
+}
+const ETAPES_DEMARRAGE = [
+  ["serveur", "Connexion au serveur local", "en cours"],
+  ["configuration", "Configuration locale", "en cours"],
+  ["modules", "Chargement des modules", "en cours"],
+  ["assistant", "Configuration IA facultative", "en cours"],
+];
+let demarrageIgnore = false;
+let demarrageDebut = performance.now();
+function dessinerEtapesDemarrage() {
+  const zone = $("#demarrage-etapes");
+  if (!zone) return;
+  zone.replaceChildren(...ETAPES_DEMARRAGE.map(([id, texte, etat]) => {
+    const nomIcone = etat === "confirmé" ? "circle-check" : etat === "échoué" ? "circle-alert" :
+      etat === "non configuré" ? "circle-help" : "circle";
+    return el("div", { class: "demarrage-etape", "data-etape": id, "data-etat": etat },
+      icone(nomIcone), el("span", {}, t(texte)));
+  }));
+}
+function etatEtapeDemarrage(id, etat) {
+  const etape = ETAPES_DEMARRAGE.find(x => x[0] === id);
+  if (!etape) return;
+  etape[2] = etat;
+  dessinerEtapesDemarrage();
+}
+function fermerDemarrage() {
+  const ecran = $("#ecran-demarrage");
+  if (!ecran || ecran.hidden) return;
+  ecran.classList.add("sortie");
+  setTimeout(() => { ecran.hidden = true; }, 360);
+}
+$("#passer-demarrage").addEventListener("click", () => {
+  demarrageIgnore = true;
+  CENTRE_EVENTS.publish("demarrage.passe", "interface", "confirmé");
+  fermerDemarrage();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !$("#ecran-demarrage").hidden) {
+    demarrageIgnore = true;
+    fermerDemarrage();
+  }
+});
+async function demarrerOnglets() {
+  let info = { fichiers: [], langue: "fr", masques: [] };
+  demarrageDebut = performance.now();
+  dessinerEtapesDemarrage();
+  CENTRE_EVENTS.publish("demarrage.debut", "interface", "en cours");
+  let serveurDisponible = false;
+  try {
+    info = await api("/api/onglets");
+    serveurDisponible = true;
+    etatEtapeDemarrage("serveur", "confirmé");
+    etatEtapeDemarrage("configuration", "confirmé");
+  } catch (e) {
+    etatEtapeDemarrage("serveur", "échoué");
+    etatEtapeDemarrage("configuration", "échoué");
+    toast("😕 " + e.message, "erreur", 8000);
+  }
+  I18N.langue = info.langue;
+  S.masques = info.masques;
+  S.appsActives = info.apps_actives;
+  S.profil = info.profil;
+  S.systeme = info.systeme === "linux" ? "linux" : "windows";
+  // Le gadget complet « Serveurs Odoo » est un .bat : Windows seulement.
+  if (surLinux()) $("#btn-gadget").hidden = true;
+  appliquerTheme(info.theme || "sombre");
+  appliquerMouvement(info.mouvement || "auto");
+  I18N.traduirePage($("#ecran-demarrage"));
+  for (const f of info.fichiers) {
+    const nom = f.replace(/\.js$/, "");
+    if (!$("#vue-" + nom)) $("#vues").insertBefore(el("section", { class: "vue", id: "vue-" + nom }), $("#vues > footer"));
+  }
+  // Dans l'ordre, l'un après l'autre : chacun peut compter sur les précédents.
+  let charges = 0;
+  for (const f of info.fichiers) if (await chargerScript("/js/" + f)) charges += 1;
+  etatEtapeDemarrage("modules", serveurDisponible && charges === info.fichiers.length ? "confirmé" : "échoué");
+  for (const zone of ["header", "#vue-accueil", "footer", "#palette-voile"]) I18N.traduirePage($(zone));
+  construireMenu();
+  horloge();
+  montrerVue((location.hash || "#accueil").slice(1) || "accueil");
+  try {
+    if (typeof window.assistantInitialiser === "function") {
+      const assistant = await window.assistantInitialiser();
+      etatEtapeDemarrage("assistant", assistant.moteur_configure ? "confirmé" : "non configuré");
+    } else {
+      etatEtapeDemarrage("assistant", "échoué");
+    }
+  } catch (e) {
+    etatEtapeDemarrage("assistant", "échoué");
+    toast("😕 " + e.message, "erreur");
+  }
+  // Installation neuve : assistant de démarrage (web/applications.js).
+  if (info.assistant && typeof window.assistantDemarrage === "function") window.assistantDemarrage();
+  CENTRE_EVENTS.publish("demarrage.termine", "interface",
+    serveurDisponible && charges === info.fichiers.length ? "confirmé" : "échoué");
+  const duree = Math.max(1, Math.min(10, Number(info.duree_demarrage) || 3)) * 1000;
+  const attente = Math.max(0, duree - (performance.now() - demarrageDebut));
+  if (info.ecran_demarrage === false || demarrageIgnore) fermerDemarrage();
+  else setTimeout(() => { if (!demarrageIgnore) fermerDemarrage(); }, attente);
+  compterMails();
+  chargerServeursProjets();
+}
+
+// La bulle peut demander un onglet (rappel, note rapide…).
+setInterval(async () => {
+  try { const { onglet } = await api("/api/onglet"); if (onglet) montrerVue(onglet); } catch {}
+}, 2000);
+
+// ----------------------------------------------------- aujourd'hui
+function dateLocale(iso) { return iso ? new Date(iso) : null; }
+function memeJour(a, b) { return a && b && a.toDateString() === b.toDateString(); }
+async function afficherAujourdhui() {
+  let agenda = [], notes = [];
+  try { [agenda, notes] = await Promise.all([api("/api/agenda"), api("/api/notes")]); } catch { return; }
+  const auj = new Date(), demain = new Date(Date.now() + 864e5);
+  const duJour = agenda.filter(e => memeJour(dateLocale(e.debut), auj)).sort((a, b) => a.debut.localeCompare(b.debut));
+  const deDemain = agenda.filter(e => memeJour(dateLocale(e.debut), demain)).sort((a, b) => a.debut.localeCompare(b.debut));
+  const epinglees = notes.filter(n => n.epinglee).slice(0, 4);
+  const ligneRdv = e => el("div", { class: "ligne-jour" },
+    el("span", { class: "heure" }, e.journee ? "Jour" : e.debut.slice(11, 16)),
+    el("span", { class: "pastille-c", style: `background:${e.couleur || "#6c4cf5"}` }), e.titre ? document.createTextNode(e.titre) : "Rendez-vous");
+  const cartes = [
+    !appActive("agenda") ? null : el("div", { class: "carte-jour", style: "--accent:var(--violet)", onclick: () => montrerVue("agenda") },
+      el("h4", {}, "📅 Aujourd'hui"),
+      duJour.length ? duJour.map(ligneRdv) : el("div", { class: "rien" }, "Rien de prévu, profitez-en 🌴"),
+      deDemain.length ? [el("h4", { style: "margin-top:12px" }, "Demain"), deDemain.slice(0, 3).map(ligneRdv)] : null),
+    !appActive("notes") ? null : el("div", { class: "carte-jour", style: "--accent:var(--ambre)", onclick: () => montrerVue("notes") },
+      el("h4", {}, "📌 Notes épinglées"),
+      epinglees.length ? epinglees.map(n => el("div", { class: "ligne-jour" },
+        el("span", { class: "pastille-c", style: `background:${n.couleur || "#ffb020"}` }), (n.titre || (n.texte || "").slice(0, 50)) ? document.createTextNode(n.titre || (n.texte || "").slice(0, 50)) : "Note"))
+        : el("div", { class: "rien" }, "Épinglez une note pour la retrouver ici")),
+  ].filter(Boolean);
+  if (appActive("mails") && S.mailsNonLus !== undefined && S.mailsNonLus !== null) {
+    cartes.push(el("div", { class: "carte-jour", style: "--accent:var(--corail)", onclick: () => montrerVue("mails") },
+      el("h4", {}, "✉️ Mails"),
+      el("div", { class: "ligne-jour" }, el("span", { class: "heure", style: "font-size:26px" }, String(S.mailsNonLus)),
+        S.mailsNonLus === 1 ? "mail non lu" : "mails non lus")));
+  }
+  // Redessinée plusieurs fois (mails, Git…) : l'animation d'arrivée une seule fois.
+  const box = $("#aujourdhui");
+  if (box.children.length) cartes.forEach(c => (c.style.animation = "none"));
+  const tour = (S.tourAujourdhui = (S.tourAujourdhui || 0) + 1);
+  // Les cartes de développement d'un affichage précédent restent en place
+  // jusqu'à l'arrivée des nouvelles (pas de clignotement).
+  box.replaceChildren(...cartes, ...box.querySelectorAll(".carte-app, .carte-dev"));
+
+  // Cartes des autres applications actives (tâches du jour, factures
+  // impayées, échéances…) : VUES.<nom>.carteAccueil(), chacune facultative.
+  // Affichées dès qu'elles arrivent, sans attendre Git ni GitHub.
+  const fournisseurs = listeOnglets().filter(o => typeof o.carteAccueil === "function" && appActive(o.nom))
+    .sort((a, b) => (Object.keys(GROUPES).indexOf(a.groupe) - Object.keys(GROUPES).indexOf(b.groupe)) || ((a.ordre ?? 99) - (b.ordre ?? 99)));
+  Promise.all(fournisseurs.map(o => Promise.resolve().then(() => o.carteAccueil()).catch(e => { console.error(o.nom, e); return null; })))
+    .then(autres => {
+      if (tour !== S.tourAujourdhui) return;
+      const apps = autres.filter(Boolean);
+      apps.forEach(c => c.classList.add("carte-jour", "carte-app"));
+      if (box.querySelector(".carte-app")) apps.forEach(c => (c.style.animation = "none"));
+      box.querySelectorAll(".carte-app").forEach(c => c.remove());
+      const premierDev = box.querySelector(".carte-dev");
+      apps.forEach(c => box.insertBefore(c, premierDev));
+    });
+
+  // Développement : état Git des projets, tests GitHub, chrono en cours.
+  // Chaque morceau est facultatif (onglet masqué ou absent : rien) et
+  // s'ajoute quand il arrive (GitHub peut être lent).
+  const dev = [];
+  const [git, ci, chrono] = await Promise.all([
+    VUES.projets && appActive("projets") ? api("/api/projets/git/etats", {}).catch(() => null) : null,
+    VUES.github && appActive("github") ? api("/api/github/echecs_ci", {}).catch(() => null) : null,
+    VUES.temps && appActive("temps") ? api("/api/temps/etat", {}).catch(() => null) : null,
+  ]);
+  if (git?.git) {
+    const etats = Object.values(git.git).filter(g => !g.erreur);
+    const aEnvoyer = etats.filter(g => g.avance > 0).length, modifies = etats.filter(g => g.modifies + g.non_suivis > 0).length;
+    const enRetard = etats.filter(g => g.retard > 0).length;
+    const ligne = (icone, n, texte) => el("div", { class: "ligne-jour" }, el("span", { class: "heure" }, icone + " " + n), t(texte));
+    dev.push(el("div", { class: "carte-jour carte-dev", style: "--accent:var(--menthe)", onclick: () => montrerVue("projets") },
+      el("h4", {}, "💻 " + t("Code")),
+      aEnvoyer || modifies || enRetard || ci?.nombre
+        ? [aEnvoyer ? ligne("⬆️", aEnvoyer, aEnvoyer > 1 ? "projets à envoyer" : "projet à envoyer") : null,
+           modifies ? ligne("✏️", modifies, modifies > 1 ? "projets modifiés" : "projet modifié") : null,
+           enRetard ? ligne("⬇️", enRetard, enRetard > 1 ? "projets en retard" : "projet en retard") : null,
+           ci?.nombre ? el("div", { class: "ligne-jour", style: "color:var(--rouge-texte);font-weight:700", onclick: e => { e.stopPropagation(); montrerVue("github"); } },
+             el("span", { class: "heure" }, "❌ " + ci.nombre), t(ci.nombre > 1 ? "tests GitHub en échec" : "test GitHub en échec")) : null]
+        : el("div", { class: "rien" }, t("Tout est envoyé, rien en attente ✨"))));
+  }
+  if (chrono?.en_cours) {
+    const depuis = Math.floor((chrono.secondes || 0) / 60);
+    dev.push(el("div", { class: "carte-jour carte-dev", style: "--accent:var(--ambre)", onclick: () => montrerVue("temps") },
+      el("h4", {}, "⏱️ " + t("Chrono en cours")),
+      el("div", { class: "grand" }, `${Math.floor(depuis / 60)} h ${String(depuis % 60).padStart(2, "0")}`),
+      el("div", { class: "ligne-jour" }, chrono.projet || "")));
+  }
+  if (tour !== S.tourAujourdhui) return;  // un affichage plus récent a pris le relais
+  if (box.querySelector(".carte-dev")) dev.forEach(c => (c.style.animation = "none"));
+  box.querySelectorAll(".carte-dev").forEach(c => c.remove());
+  box.append(...dev);
+}
+
+// ------------------------------------------- serveurs des projets (accueil)
+const CLASSE_PROJET = { marche: "marche", demarrage: "demarrage", occupe: "occupe", arrete: "" };
+const TEXTE_PROJET = { marche: "En marche", demarrage: "Démarrage…", occupe: "Port occupé (autre programme)", arrete: "Arrêté" };
+/** L'onglet Serveurs : « aucun serveur » si les deux listes sont vides. */
+function majVideServeurs() {
+  $("#aucun-serveur").hidden = !($("#bloc-serveurs").hidden && $("#bloc-projets").hidden);
+}
+function rafraichirServeurs() {
+  S.empreinteServeurs = S.empreinteProjets = null;
+  chargerServeurs(); chargerServeursProjets();
+}
+async function chargerServeursProjets() {
+  if (!VUES.projets || (S.masques || []).includes("projets")) { $("#bloc-projets").hidden = true; majVideServeurs(); return; }
+  let liste = [];
+  try { liste = (await api("/api/projets/etats", {})).serveurs || []; } catch { return; }
+  const empreinte = JSON.stringify(liste);
+  if (empreinte === S.empreinteProjets) return;
+  S.empreinteProjets = empreinte;
+  $("#bloc-projets").hidden = !liste.length;
+  majVideServeurs();
+  $("#nb-projets-marche").textContent = t("{n} / {total} en marche", { n: liste.filter(s => s.etat === "marche").length, total: liste.length });
+  $("#serveurs-projets").replaceChildren(...liste.map(s => {
+    const enRoute = s.etat === "marche" || s.etat === "demarrage";
+    const classe = CLASSE_PROJET[s.etat] ?? "";
+    return ligneServeur({
+      icone: "package", point: classe, titre: s.projet, tags: [], meta: s.nom + (s.port ? " · :" + s.port : ""),
+      etat: t(TEXTE_PROJET[s.etat] || s.etat), couleur: COULEUR_ETAT[classe] || "gris", enRoute, occupe: s.etat === "occupe",
+      sansAdresse: !(s.url || s.port),
+      actions: { demarrer: () => commandeProjet(s, "demarrer"), arreter: () => commandeProjet(s, "arreter"),
+        ouvrir: () => commandeProjet(s, "ouvrir") } });
+  }));
+}
+async function commandeProjet(s, action) {
+  if (action === "arreter" && !(await confirmer("✋", t("Arrêter {base} ?", { base: `${s.projet} · ${s.nom}` }), "Le programme lancé par Mes outils est arrêté.", "Arrêter"))) return;
+  try {
+    await api("/api/projets/commande", { projet: s.projet_id, commande: s.id, action });
+    if (action === "demarrer") toast("🚀 " + t("{base} démarre…", { base: s.projet }), "succes");
+    if (action === "arreter") toast("😴 " + t("{base} arrêté", { base: s.projet }));
+    S.empreinteProjets = null;
+    setTimeout(chargerServeursProjets, 800);
+  } catch (e) { toast("😕 " + e.message, "erreur", 5500); }
+}
+
+/** Le compteur de mails non lus du menu : « 99+ » au-delà de 99. */
+function majCompteurMails(n) {
+  const c = $("#compteur-mails");
+  if (!c) return;
+  c.hidden = !n;
+  c.textContent = !n ? "" : n > 99 ? "99+" : String(n);
+  c.title = n ? t("{n} mails non lus", { n }) : "";
+}
+async function compterMails() {
+  try {
+    const { non_lus } = await api("/api/mail/non_lus");
+    S.mailsNonLus = non_lus;
+    majCompteurMails(non_lus);
+  } catch { S.mailsNonLus = null; }
+}
+
+// Textes ajoutés avec le thème et la palette (le reste de hub.html : i18n.js).
+I18N.ajouter({
+  "Rechercher…": "Search…", "Rechercher un onglet, un outil, une action (Ctrl + K)": "Search a tab, a tool, an action (Ctrl + K)",
+  "Aller à un onglet, lancer un outil, une action…": "Go to a tab, launch a tool, run an action…",
+  "Thème clair ou sombre": "Light or dark theme", "Thème : automatique (comme Windows)": "Theme: automatic (like Windows)",
+  "Thème : sombre": "Theme: dark", "Thème : clair": "Theme: light", "Thème sombre": "Dark theme", "Thème clair": "Light theme",
+  "Thème automatique (comme Windows)": "Automatic theme (like Windows)", "Modifier les tuiles": "Edit the tiles",
+  "Recharger la page": "Reload the page", "Onglets": "Tabs", "Mes outils": "My tools", "Actions": "Actions", "Rien trouvé": "Nothing found",
+  "choisir": "select", "ouvrir": "open", "fermer": "close", "Entrée": "Enter", "Échap": "Esc",
+  "Au quotidien": "Everyday", "Développement": "Development", "Petits outils": "Handy tools",
+  "Palette de commandes": "Command palette",
+  "Serveurs des projets": "Project servers",
+  "Serveurs": "Servers", "🔄 Actualiser": "🔄 Refresh",
+  "Aucun serveur pour l'instant. Dans l'onglet Projets, ouvrez un projet puis « Configurer » pour ajouter ses serveurs de dev.":
+    "No server yet. In the Projects tab, open a project and use “Set up” to add its dev servers.",
+  "Le gadget « Serveurs Odoo » ne se charge pas : {e}": "The “Odoo servers” gadget does not load: {e}", "📦 Projets": "📦 Projects", "Code": "Code",
+  "projet à envoyer": "project to push", "projets à envoyer": "projects to push",
+  "projet modifié": "modified project", "projets modifiés": "modified projects",
+  "projet en retard": "project behind", "projets en retard": "projects behind",
+  "test GitHub en échec": "failing GitHub check", "tests GitHub en échec": "failing GitHub checks",
+  "Tout est envoyé, rien en attente ✨": "Everything is pushed, nothing pending ✨", "Chrono en cours": "Timer running",
+  "Le programme lancé par Mes outils est arrêté.": "The program started by Mes outils is stopped.",
+  // Linux (S.systeme = "linux")
+  "Thème : automatique (comme le système)": "Theme: automatic (like the system)",
+  "Thème automatique (comme le système)": "Automatic theme (like the system)",
+  "Chemin du dossier, ex. /home/vous/Documents": "Folder path, e.g. /home/you/Documents",
+  "Chemin d'un fichier, d'un programme ou d'un script .sh": "Path of a file, a program or a .sh script",
+  "Le gadget « Serveurs Odoo » complet ne fonctionne que sous Windows.": "The full “Odoo servers” gadget only works on Windows.",
+  // Messages du serveur (systeme.py) quand une fenêtre ou un programme manque sous Linux
+  "Aucune fenêtre de choix de fichiers : installez zenity (sudo apt install zenity).":
+    "No file picker available: install zenity (sudo apt install zenity).",
+  "Aucune fenêtre de choix de dossier : installez zenity (sudo apt install zenity).":
+    "No folder picker available: install zenity (sudo apt install zenity).",
+  "Impossible d'ouvrir : la commande xdg-open est absente.": "Cannot open: the xdg-open command is missing.",
+  "Le trousseau du bureau est verrouillé.": "The desktop keyring is locked.",
+});
+I18N.motifs([[/^Trousseau du bureau inaccessible \((.*)\)\.$/, "Desktop keyring unavailable ($1)."]]);
+
+// --------------------------------------------------------------- thème
+// « auto » suit le système (Windows ou le bureau Linux) ; ?theme=sombre dans
+// l'adresse force un thème (captures).
+const texteThemeAuto = () => selonSysteme("Thème : automatique (comme Windows)", "Thème : automatique (comme le système)");
+const THEMES = ["auto", "clair", "sombre"];
+const sombreWindows = matchMedia("(prefers-color-scheme: dark)");
+function appliquerTheme(choix) {
+  if (!THEMES.includes(choix)) choix = "sombre";
+  S.theme = choix;
+  const force = new URLSearchParams(location.search).get("theme");
+  const sombre = force ? force === "sombre" : choix === "sombre" || (choix === "auto" && sombreWindows.matches);
+  document.documentElement.dataset.theme = sombre ? "sombre" : "clair";
+  const b = $("#btn-theme");
+  b.textContent = choix === "auto" ? "🌗" : sombre ? "🌙" : "☀️";
+  b.title = I18N.traduire(choix === "auto" ? texteThemeAuto() : sombre ? "Thème : sombre" : "Thème : clair");
+  try { localStorage.setItem("mes-outils-theme", choix); } catch {}
+}
+sombreWindows.addEventListener("change", () => { if (S.theme === "auto") appliquerTheme("auto"); });
+async function changerTheme(choix) {
+  CENTRE_EVENTS.publish("theme.change", "interface", "demandé", choix);
+  appliquerTheme(choix);
+  try {
+    await api("/api/reglages/enregistrer", { theme: choix });
+    CENTRE_EVENTS.publish("theme.change", "interface", "confirmé", choix);
+  } catch (e) {
+    CENTRE_EVENTS.publish("theme.change", "interface", "échoué", choix);
+    toast("😕 " + e.message, "erreur");
+  }
+}
+$("#btn-theme").onclick = () => changerTheme(THEMES[(THEMES.indexOf(S.theme) + 1) % THEMES.length]);
+// En-tête collant : un trait sous l'en-tête dès qu'on fait défiler.
+addEventListener("scroll", () => $("header").classList.toggle("colle", scrollY > 6), { passive: true });
+
+// ------------------------------------------------- palette de commandes
+// Ctrl + K : aller à un onglet, lancer un outil, ou une action proposée par
+// un onglet (VUES.<nom>.commandes = () => [{ icone, titre, detail, action }]).
+const P = { items: [], vus: [], choix: 0 };
+const sansAccents = s => (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+function elementsPalette() {
+  const items = [];
+  for (const o of listeOnglets().filter(o => appActive(o.nom))) {
+    items.push({ section: "Onglets", icone: iconeOnglet(o.icone), titre: I18N.traduire(o.titre), detail: I18N.traduire(GROUPES[o.groupe] || ""), action: () => montrerVue(o.nom) });
+  }
+  for (const o of S.config?.outils || []) {
+    items.push({ section: "Mes outils", icone: icone(iconeOutil(o)), titre: o.nom, detail: o.description || "", action: () => lancer(o, document.createElement("div")) });
+  }
+  for (const n of Object.keys(VUES)) {
+    if (!appActive(n)) continue;  // actions des applications désactivées : non proposées
+    try { for (const c of VUES[n].commandes?.() || []) items.push({ section: "Actions", icone: "▶", ...c, titre: I18N.traduire(c.titre), detail: I18N.traduire(c.detail || "") }); }
+    catch (e) { console.error(e); }
+  }
+  items.push(
+    { section: "Actions", icone: "🌙", titre: I18N.traduire("Thème sombre"), action: () => changerTheme("sombre") },
+    { section: "Actions", icone: "☀️", titre: I18N.traduire("Thème clair"), action: () => changerTheme("clair") },
+    { section: "Actions", icone: "🌗", titre: I18N.traduire(selonSysteme("Thème automatique (comme Windows)", "Thème automatique (comme le système)")), action: () => changerTheme("auto") },
+    { section: "Actions", icone: "✏️", titre: I18N.traduire("Modifier les tuiles"), action: () => { montrerVue("accueil"); if (!S.edition) $("#btn-edition").click(); } },
+    { section: "Actions", icone: "🔄", titre: I18N.traduire("Recharger la page"), action: () => location.reload() });
+  return items;
+}
+function filtrerPalette(texte) {
+  const mots = sansAccents(texte).split(/\s+/).filter(Boolean);
+  if (!mots.length) return P.items.filter(i => i.section !== "Actions" || i.icone !== "▶").slice(0, 60);
+  return P.items.map(i => {
+    const titre = sansAccents(i.titre), tout = titre + " " + sansAccents(i.detail) + " " + sansAccents(i.section);
+    if (!mots.every(m => tout.includes(m))) return null;
+    const score = (titre.startsWith(mots[0]) ? 0 : titre.includes(mots[0]) ? 1 : 2) + (i.section === "Onglets" ? 0 : .5);
+    return { i, score };
+  }).filter(Boolean).sort((a, b) => a.score - b.score).slice(0, 40).map(x => x.i);
+}
+function dessinerPalette() {
+  const box = $("#palette-resultats");
+  box.replaceChildren();
+  if (!P.vus.length) { box.append(el("div", { class: "vide", style: "margin:8px" }, "Rien trouvé")); return; }
+  let section = null;
+  P.vus.forEach((it, n) => {
+    if (it.section !== section) { section = it.section; box.append(el("div", { class: "section-p" }, section)); }
+    const ligne = el("div", { class: "item" + (n === P.choix ? " choisi" : ""), onmousemove: () => { if (P.choix !== n) { P.choix = n; dessinerPalette(); } },
+      onclick: () => executerPalette(n) },
+      el("span", { class: "ic" }, iconeOnglet(it.icone)),
+      el("span", { class: "tx" }, el("b", {}, it.titre), it.detail ? el("small", {}, it.detail) : null));
+    box.append(ligne);
+    if (n === P.choix) requestAnimationFrame(() => ligne.scrollIntoView({ block: "nearest" }));
+  });
+}
+function ouvrirPalette() {
+  P.items = elementsPalette();
+  const saisie = $("#palette-saisie");
+  saisie.value = "";
+  P.vus = filtrerPalette(""); P.choix = 0;
+  $("#palette-voile").classList.add("visible");
+  dessinerPalette();
+  setTimeout(() => saisie.focus(), 20);
+}
+function fermerPalette() { $("#palette-voile").classList.remove("visible"); }
+function executerPalette(n) {
+  const it = P.vus[n];
+  fermerPalette();
+  if (it) try { it.action(); } catch (e) { toast("😕 " + e.message, "erreur"); }
+}
+$("#palette-saisie").addEventListener("input", e => { P.vus = filtrerPalette(e.target.value); P.choix = 0; dessinerPalette(); });
+$("#palette-saisie").addEventListener("keydown", e => {
+  if (e.key === "ArrowDown") { e.preventDefault(); P.choix = Math.min(P.vus.length - 1, P.choix + 1); dessinerPalette(); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); P.choix = Math.max(0, P.choix - 1); dessinerPalette(); }
+  else if (e.key === "Enter") { e.preventDefault(); executerPalette(P.choix); }
+  else if (e.key === "Escape") { e.preventDefault(); fermerPalette(); }
+});
+$("#palette-voile").addEventListener("mousedown", e => { if (e.target.id === "palette-voile") fermerPalette(); });
+$("#btn-palette").onclick = ouvrirPalette;
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K")) {
+    e.preventDefault();
+    $("#palette-voile").classList.contains("visible") ? fermerPalette() : ouvrirPalette();
+  }
+});
+
+// -------------------------------------------------------------- départ
+setInterval(compterMails, 120000);
+demarrerOnglets().then(() => { if (S.vue === "accueil") afficherAujourdhui(); });
+horloge();
+setInterval(horloge, 10000);
+chargerOutils().catch(e => toast("😕 " + e.message, "erreur", 8000));
+chargerServeurs();
+setInterval(chargerServeurs, 5000);
+setInterval(() => { if (S.vue === "serveurs") chargerServeursProjets(); }, 5000);
+setInterval(() => chargerOutils().catch(() => {}), 15000);
+</script>
+</body>
+</html>
